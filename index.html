@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="SpaceAxon: explore space and technology with guides, a solar system, calculators and a quiz.">
+<style>body{margin:0}</style>
+<title>SpaceAxon</title>
+<meta name="claude:search" content="SpaceAxon is a space and technology explorer website. It has an animated solar system, searchable short guides, and calculators for weight on other planets, light signal delay and rocket delta-v. Dark navy design with gold accents.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: orrery hero, then guides, tools, quiz; one column on phones */
+:root{--bg:#0d1033;--panel:#171b4a;--line:#333a7d;--fg:#eef0ff;--mute:#aab0e0;--gold:#f2b84b;--sky:#7fc8f8;--d:"Chakra Petch",sans-serif;--b:"IBM Plex Sans",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--b)}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+nav{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;justify-content:space-between;padding-block:10px}
+.logo{font:700 22px var(--d)}.logo span{color:var(--gold)}
+nav div{display:flex;gap:16px}nav a{color:var(--mute);text-decoration:none}nav a:hover{color:var(--gold)}
+h1,h2,h3{font-family:var(--d);line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,7vw,58px)}h2{font-size:28px;margin-bottom:16px}h3{font-size:18px}
+section{padding-block:36px;scroll-margin-top:80px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
+.hero{align-items:center;gap:28px}
+canvas{width:100%;aspect-ratio:1;display:block;cursor:pointer}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+button,input,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+input,select{width:100%;margin-top:4px}
+button{cursor:pointer}button:hover{border-color:var(--gold)}
+button[aria-pressed=true]{background:var(--gold);color:var(--bg);border-color:var(--gold);font-weight:600}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+label{display:block;margin-top:12px;color:var(--mute)}
+.out{font:700 28px var(--d);color:var(--gold);margin-top:14px;overflow-wrap:anywhere}
+.mute{color:var(--mute)}small{color:var(--mute)}
+details summary{cursor:pointer;color:var(--sky);margin-top:8px}
+.tag{font-size:13px;color:var(--gold)}
+#opts button{display:block;width:100%;text-align:left;margin-top:8px}
+footer{border-top:1px solid var(--line);padding-block:24px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header><nav class="wrap"><div class="logo">Space<span>Axon</span></div><div><a href="#guides">Guides</a><a href="#tools">Tools</a><a href="#quiz">Quiz</a></div></nav></header>
+<main class="wrap">
+<section class="grid hero">
+ <div><h1>Explore space and the tech that takes us there</h1>
+ <p class="mute">Tap a planet, read a quick guide, or run the numbers yourself.</p>
+ <div class="panel" aria-live="polite"><h3 id="pn"></h3><div id="pi"></div></div>
+ <div class="chips" id="pb"></div></div>
+ <div><canvas id="sky" aria-label="Animated solar system"></canvas><small>Orbit speeds are to scale. Sizes and distances are not.</small></div>
+</section>
+
+<section id="guides"><h2>Guides</h2>
+ <label for="q">Search guides</label><input id="q" type="search" placeholder="Try rocket, AI or Mars">
+ <div class="chips" id="cats"></div><div class="grid" id="list"></div>
+</section>
+
+<section id="tools"><h2>Tools</h2><div class="grid">
+ <div class="panel"><h3>Your weight on other worlds</h3>
+  <label for="w">Weight on Earth (kg)</label><input id="w" type="number" min="0" value="60">
+  <label for="wp">World</label><select id="wp"></select><div class="out" id="wo"></div></div>
+ <div class="panel"><h3>Signal delay from the Sun</h3>
+  <label for="lp">Destination</label><select id="lp"></select><div class="out" id="lo"></div><small>Time for light to travel the average distance from the Sun.</small></div>
+ <div class="panel"><h3>Rocket delta-v</h3>
+  <label for="isp">Specific impulse (s)</label><input id="isp" type="number" value="311">
+  <label for="m0">Fuelled mass (t)</label><input id="m0" type="number" value="100">
+  <label for="mf">Empty mass (t)</label><input id="mf" type="number" value="10">
+  <div class="out" id="ro"></div><small>Tsiolkovsky equation: Δv = Isp × 9.81 × ln(m0 / mf)</small></div>
+</div></section>
+
+<section id="quiz"><h2>Quick quiz</h2><div class="panel"><h3 id="qq"></h3><div id="opts"></div><p id="fb" aria-live="polite"></p><button id="nx">Next question</button></div></section>
+</main>
+<footer><div class="wrap">SpaceAxon. Learn space and technology, one orbit at a time.</div></footer>
+
+<script>
+const $=id=>document.getElementById(id);
+// name, colour, period (days), distance (AU), gravity (Earth = 1), fact
+const P=[["Mercury","#b9b4c7",88,.39,.38,"The smallest planet. One year lasts 88 Earth days."],
+["Venus","#f0c987",224.7,.72,.91,"The hottest planet, because its thick CO₂ air traps heat."],
+["Earth","#7fc8f8",365.25,1,1,"The only world known to have life."],
+["Mars","#e8825a",687,1.52,.38,"Home to Olympus Mons, the tallest volcano in the solar system."],
+["Jupiter","#d9b38c",4333,5.2,2.36,"The largest planet, with more mass than all the others combined."],
+["Saturn","#e9d69b",10759,9.54,1.07,"Its rings are mostly chunks of water ice."],
+["Uranus","#9ee6e0",30687,19.19,.89,"It spins tipped over on its side."],
+["Neptune","#6f8cff",60190,30.07,1.14,"It has some of the fastest winds of any planet."]];
+let sel=2;
+function pick(i){sel=i;const p=P[i];$("pn").textContent=p[0];$("pi").innerHTML=`<p>${p[5]}</p><small>Year: ${p[2].toLocaleString()} days · Distance: ${p[3]} AU · Gravity: ${p[4]}× Earth</small>`;
+[...$("pb").children].forEach((b,j)=>b.setAttribute("aria-pressed",i==j));draw()}
+const cv=$("sky"),c=cv.getContext("2d");let t=0,last,pos=[];
+function draw(){const s=cv.clientWidth,r=devicePixelRatio||1;if(cv.width!=Math.round(s*r))cv.width=cv.height=Math.round(s*r);c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,s,s);
+const m=s/2;c.fillStyle="#f2b84b";c.beginPath();c.arc(m,m,s*.04,0,7);c.fill();
+P.forEach((p,i)=>{const R=s*(.09+i*.053),a=i*2.3-t/p[2]*36.5*6.283/1,x=m+R*Math.cos(a),y=m+R*Math.sin(a);pos[i]=[x,y];
+c.strokeStyle="#333a7d";c.lineWidth=1;c.beginPath();c.arc(m,m,R,0,7);c.stroke();
+c.fillStyle=p[1];c.beginPath();c.arc(x,y,i>3&&i<6?8:5,0,7);c.fill();
+if(i==sel){c.strokeStyle="#fff";c.lineWidth=2;c.beginPath();c.arc(x,y,12,0,7);c.stroke()}})}
+const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+// Earth goes round once every 10 seconds
+function loop(n){if(last)t+=Math.min(n-last,100)/1000;last=n;draw();if(!still)requestAnimationFrame(loop)}
+cv.onclick=e=>{const b=cv.getBoundingClientRect(),d=pos.map(p=>Math.hypot(e.clientX-b.left-p[0],e.clientY-b.top-p[1])),i=d.indexOf(Math.min(...d));if(d[i]<24)pick(i)};
+P.forEach((p,i)=>{const b=document.createElement("button");b.textContent=p[0];b.onclick=()=>pick(i);$("pb").append(b)});
+
+const G=[["Space","How rockets fly","A rocket throws hot gas backwards and the reaction pushes it forwards.","It needs no air to push against, so it works in vacuum. It carries both fuel and oxidiser, and drops empty stages to save mass."],
+["Space","What keeps satellites up","A satellite is always falling, but moves sideways fast enough to keep missing Earth.","In low orbit that speed is about 7.8 km/s, and one lap takes roughly 90 minutes."],
+["Space","Exploring Mars","Rovers study rocks to learn whether Mars could once have supported life.","India's Mangalyaan reached Mars orbit in 2014. NASA's Perseverance rover landed in 2021."],
+["Space","India on the Moon","Chandrayaan-3 landed near the Moon's south polar region on 23 August 2023.","India became the first country to land in that region, and the fourth to soft-land on the Moon."],
+["Tech","Artificial intelligence","AI systems learn patterns from data and use them to predict or generate.","They can be fluent and still wrong, so check important answers."],
+["Tech","3D printing","Parts are built layer by layer from a digital model.","It suits prototypes and complex shapes. Space agencies use it for some rocket engine parts."],
+["Tech","Robotics","A robot senses, decides and acts.","Sensors read the world, a controller chooses, and motors or actuators move."],
+["Tech","How GPS finds you","Your receiver times signals from several satellites to work out its distance from each.","It needs at least four satellites to solve for position and time. India's own system is called NavIC."]];
+let cat="All";
+function guides(){const q=$("q").value.toLowerCase().trim(),f=G.filter(g=>(cat=="All"||g[0]==cat)&&(!q||new RegExp("\\b"+q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i").test(g.join(" "))));
+$("list").innerHTML=f.map(g=>`<article class="panel"><div class="tag">${g[0]}</div><h3>${g[1]}</h3><p>${g[2]}</p><details><summary>Read more</summary><p>${g[3]}</p></details></article>`).join("")||'<p class="mute">No guide matches that. Try another word.</p>'}
+["All","Space","Tech"].forEach(n=>{const b=document.createElement("button");b.textContent=n;b.setAttribute("aria-pressed",n=="All");b.onclick=()=>{cat=n;[...$("cats").children].forEach(x=>x.setAttribute("aria-pressed",x==b));guides()};$("cats").append(b)});
+$("q").oninput=guides;
+
+const W=[["Moon",.166],...P.filter(p=>p[0]!="Earth").map(p=>[p[0],p[4]])];
+W.forEach(w=>$("wp").add(new Option(w[0],w[1])));
+P.forEach(p=>$("lp").add(new Option(p[0],p[3])));$("lp").value=1.52;
+function calc(){const w=+$("w").value;$("wo").textContent=w>0?(w*$("wp").value).toFixed(1)+" kg reading":"Enter your weight";
+const s=Math.round($("lp").value*499);$("lo").textContent=s<3600?`${Math.floor(s/60)} min ${s%60} s`:`${Math.floor(s/3600)} h ${Math.round(s%3600/60)} min`;
+const i=+$("isp").value,a=+$("m0").value,b=+$("mf").value;$("ro").textContent=i>0&&b>0&&a>=b?(i*9.81*Math.log(a/b)/1000).toFixed(2)+" km/s":"Fuelled mass must be at least empty mass, all above 0"}
+["w","wp","lp","isp","m0","mf"].forEach(id=>$(id).oninput=calc);
+
+const Q=[["Which planet is the hottest?",["Mercury","Venus","Mars"],1],["About how long does sunlight take to reach Earth?",["8 seconds","8 minutes","8 hours"],1],["Which mission landed India on the Moon in 2023?",["Mangalyaan","Chandrayaan-3","Aditya-L1"],1],["How many satellites does GPS need for a full position fix?",["Four","Two","One"],0],["Which planet spins on its side?",["Saturn","Neptune","Uranus"],2]];
+let n=0,score=0,done=false;
+function quiz(){done=false;$("qq").textContent=`${n+1}/${Q.length}. ${Q[n][0]}`;$("fb").textContent="";$("opts").innerHTML="";$("nx").textContent=n==Q.length-1?"Start again":"Next question";
+Q[n][1].forEach((o,i)=>{const b=document.createElement("button");b.textContent=o;b.onclick=()=>{if(done)return;done=true;const ok=i==Q[n][2];if(ok)score++;b.setAttribute("aria-pressed",true);$("fb").textContent=(ok?"Correct. ":`Not quite. The answer is ${Q[n][1][Q[n][2]]}. `)+`Score: ${score}`};$("opts").append(b)})}
+$("nx").onclick=()=>{n=(n+1)%Q.length;if(!n)score=0;quiz()};
+
+pick(2);guides();calc();quiz();requestAnimationFrame(loop);addEventListener("resize",draw);
+</script>
+</body>
+</html>
