@@ -33,6 +33,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14201a;color:var(--fg
 #extra{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(60px + var(--sb));display:flex;gap:6px;white-space:nowrap}
 #extra button{touch-action:none}
 @media (orientation:portrait){#slots{top:150px;bottom:auto}#extra{top:202px;bottom:auto}#msg{top:34%}#weapon{bottom:auto;top:250px}}
+#social{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));top:calc(100px + env(safe-area-inset-top,0px));display:flex;gap:6px;z-index:4}
+#social button{width:42px;height:42px;padding:0;font-size:19px;touch-action:manipulation}
+#chat{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));top:calc(148px + env(safe-area-inset-top,0px));width:min(270px,75vw);background:var(--panel);border-radius:10px;padding:8px;z-index:5;touch-action:auto;font-size:13px}
+#chatlog{max-height:90px;overflow-y:auto;user-select:text;overflow-wrap:anywhere;touch-action:pan-y}
+#quick{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}#quick button{padding:5px 7px;font-size:12px}
+#chatform{display:flex;gap:4px}#chatform button{padding:8px}
+#toast{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));top:calc(148px + env(safe-area-inset-top,0px));max-width:70vw;pointer-events:none;font-weight:700;font-size:14px;text-shadow:0 1px 3px #000;z-index:5;overflow-wrap:anywhere}
+#who{white-space:pre-line}
+#rotate{display:none}
+/* iPhones cannot lock the screen, so ask the player to turn the phone */
+@media (orientation:portrait) and (pointer:coarse){#play:not([hidden]) ~ #rotate{display:flex;position:fixed;inset:0;z-index:20;background:#14201af5;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:22px;font-weight:700}}
 #bJump{position:fixed;left:50%;top:62%;transform:translate(-50%,-50%);width:150px;height:62px;font-size:24px;background:var(--accent);color:#211700;touch-action:none;z-index:2}
 #bSet{position:fixed;right:calc(122px + var(--sr));top:calc(8px + env(safe-area-inset-top,0px));width:40px;height:40px;padding:0;font-size:20px}
 #settings{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:260px;background:var(--panel);border-radius:12px;padding:14px;z-index:3;touch-action:auto}
@@ -81,12 +92,20 @@ p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 </div>
 <div id="lobby" hidden>
 <p>Room code</p><h1 id="room"></h1><p id="who"></p>
+<div class="row"><button id="teamA">Squad A</button><button id="teamB">Squad B</button></div>
+<p>Each squad holds 1 to 6 players. Chat and voice reach only your squad.</p>
 <div class="row"><button id="startBtn" class="go">Start match</button><button id="leave">Leave</button></div>
 </div>
 <p style="font-size:11px">Map outline: <a href="https://github.com/datameet/maps" style="color:inherit">DataMeet India</a> (CC BY 4.0), simplified.</p>
 <p>Each match: wait in the lobby, fly over India, press JUMP, parachute down, loot and fight.</p>
 <p><b>Phone:</b> joystick moves, swipe the right side to aim, drag FIRE to shoot and aim together. RUN, AIM (zoom), tap a gun to switch, ⚙ for aim speed.<br><b>PC:</b> WASD, Shift run, mouse to aim and shoot, right-click zoom, 1/2 or Q switch gun, R reload, H heal, E take gun, F jump, M map, Esc frees the mouse.</p>
 </div></div>
+<div id="rotate">Turn your phone sideways to play ↻</div>
+<div id="social" hidden><button id="bChat" aria-label="Squad chat">💬</button><button id="bMic" aria-label="Microphone">🎤</button><button id="bSpk" aria-label="Squad sound">🔊</button></div>
+<div id="toast"></div>
+<div id="chat" hidden><div id="chatlog"></div>
+<div id="quick"><button>Enemy here!</button><button>Help me</button><button>Come to me</button><button>Let's go</button></div>
+<form id="chatform"><input id="chattext" maxlength="100" placeholder="Message your squad" autocomplete="off"><button>Send</button></form></div>
 <script src="three.min.js"></script>
 <script src="peerjs.min.js"></script>
 <script src="india.js"></script>
