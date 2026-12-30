@@ -6,7 +6,7 @@ const GUNS={
  shotgun:{n:'Shotgun',dmg:11,gap:.8,mag:5,rel:2,spd:750,spr:.2,pel:7,range:270,col:0xff5a4f},
  sniper:{n:'Sniper',dmg:75,gap:1.3,mag:5,rel:2.3,spd:1500,spr:.008,pel:1,range:1000,col:0x6fd0ff}};
 const DIFF={easy:{spr:.2,react:.8,dmg:.5},normal:{spr:.11,react:.45,dmg:.75},hard:{spr:.05,react:.2,dmg:1}};
-const opt={gfx:'med',diff:'normal',name:''};
+const opt={gfx:'med',diff:'normal',name:'',look:'soldier'};
 try{Object.assign(opt,JSON.parse(localStorage.getItem('blz')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('blz',JSON.stringify(opt))}catch(e){}};
 const rnd=(a,b)=>a+Math.random()*(b-a),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -36,10 +36,10 @@ function house(x,y,w,h){const t=14,d=80,hw=(w-d)/2,hh=(h-d)/2;floors.push({x,y,w
  {x,y,w:t,h:hh},{x,y:y+h-hh,w:t,h:hh},{x:x+w-t,y,w:t,h:hh},{x:x+w-t,y:y+h-hh,w:t,h:hh});
  drop(x+w/2-30,y+h/2,gunItem());drop(x+w/2+30,y+h/2,Math.random()<.5?{t:'med'}:{t:'ammo'})}
 const weapon=k=>({k,ammo:GUNS[k].mag});
-const fighter=(p,bot,name)=>({x:p.x,y:p.y,bot,name,hp:100,a:rnd(0,TAU),guns:[weapon('pistol')],cur:0,res:60,med:1,cool:0,rel:0,heal:0,flash:0,dead:false,kills:0,
+const fighter=(p,bot,name,look)=>({look,x:p.x,y:p.y,bot,name,hp:100,a:rnd(0,TAU),guns:[weapon('pistol')],cur:0,res:60,med:1,cool:0,rel:0,heal:0,flash:0,dead:false,kills:0,
  input:{mx:0,my:0,a:0,fire:false},tx:p.x,ty:p.y,think:0,see:null,seeT:0,stuck:0,side:1});
 
-function buildMatch(names){
+function buildMatch(names,looks=[]){
  walls=[];floors=[];props=[];bushes=[];loot=[];shots=[];ents=[];nextId=1;cells=[];
  const tryHouse=(x,y)=>{const w=rnd(210,300),h=rnd(190,270);
   if([[0,0],[w,0],[0,h],[w,h]].every(([a,b])=>onLand(x+a,y+b))&&!floors.some(f=>x<f.x+f.w+60&&f.x<x+w+60&&y<f.y+f.h+60&&f.y<y+h+60))house(x,y,w,h)};
@@ -51,7 +51,7 @@ function buildMatch(names){
  for(let i=0;i<450;i++){const p=spot(20);bushes.push({x:p.x,y:p.y,r:rnd(30,46)})}
  for(let i=0;i<300;i++){const p=spot(20),r=Math.random();drop(p.x,p.y,r<.4?gunItem():r<.7?{t:'ammo'}:{t:'med'})}
  for(let i=0;i<TOTAL;i++){let p,n=0;do{p=spot(30)}while(ents.some(e=>dist(e,p)<300)&&++n<40);
-  ents.push(fighter(p,i>=names.length,i<names.length?names[i]:'Bot '+i))}
+  ents.push(fighter(p,i>=names.length,i<names.length?names[i]:'Bot '+i,looks[i]==='hero'?'hero':'soldier'))}
  zone={x:W/2,y:W/2,r:6500,nx:W/2,ny:W/2,nr:6500,wait:45,sp:0,mx:0,my:0,dps:3};nextZone()}
 function nextZone(){zone.nr=zone.r*.6;let x,y,n=0;do{const a=rnd(0,TAU),d=rnd(0,(zone.r-zone.nr)*.9);x=zone.x+Math.cos(a)*d;y=zone.y+Math.sin(a)*d}while(!onLand(x,y)&&++n<100);if(n>=100){x=zone.x;y=zone.y}zone.nx=x;zone.ny=y;zone.wait=28;zone.sp=0}
 
@@ -152,6 +152,41 @@ function body(shirt){if(bodies[shirt])return bodies[shirt];const skin=0xc68a62,p
   [cap(2.8,8),shirt,[2,31,-10],[1,1,1],.9],[cap(2.3,11),skin,[12,28,-3],[1,1,1],1.45],[ball(2.6),skin,[20,28,3]]]);
  const leg=merge([[cap(3.6,5),pant,[0,-4,0]],[cap(2.9,6),pant,[0,-12,0]],[bx(10,4,6.5),boot,[2,-17,0]]]);
  return bodies[shirt]={torso,leg}}
+// "My Hero": side-swept black hair, thick brows, moustache, light stubble, blue collared shirt
+function heroBody(){if(bodies.hero)return bodies.hero;
+ const skin=0xb9794f,shade=0xa66a45,hair=0x141010,shirt=0x78aee8,collar=0x93c2f2,pant=0x2b3040,shoe=0x1c1612,
+  ell=(c,p,sc,rz=0)=>[ball(1),c,p,sc,rz];
+ const torso=merge([[cap(6.3,9),shirt,[0,28,0],[.9,1,1.4]],[bx(.8,15,1.4),0x5f95d2,[5.8,28,0]],
+  ...[24,28,32].map(y=>ell(0xf4f4f4,[6.3,y,0],[.4,.45,.45])),
+  [bx(2.2,1.8,5),collar,[5,37,-3],[1,1,1],.35],[bx(2.2,1.8,5),collar,[5,37,3],[1,1,1],.35],
+  [cap(5,4),pant,[0,19,0],[.95,.7,1.4]],[bx(11.5,1.6,17),0x17130f,[0,21.5,0]],
+  [cap(2.5,3),skin,[0,39,0]],
+  ell(skin,[.4,45.6,0],[5.5,6.6,5.2]),ell(skin,[2.2,42.4,0],[3.9,3.2,3.9]),
+  // stubble, mouth, moustache
+  ell(0x8d5f47,[3.6,40.6,0],[2.8,1.5,3]),ell(0xa9645a,[5.9,42,0],[.5,.55,1.7]),
+  ell(0x3a2418,[6,43,-1.1],[.45,.45,1.4]),ell(0x3a2418,[6,43,1.1],[.45,.45,1.4]),
+  // nose, eyes, brows, ears
+  ell(shade,[6.1,45,0],[1,1.7,1]),ell(shade,[6.2,44,0],[.8,.7,1.4]),
+  ...[-1,1].flatMap(k=>[ell(0xf3ece6,[5.35,46.4,k*2.15],[.45,.65,1.15]),ell(0x20120a,[5.7,46.4,k*2.1],[.35,.55,.55]),
+   ell(hair,[5.5,47.9,k*2.3],[.55,.55,1.9]),ell(skin,[-.2,45.3,k*5.5],[1.5,2.1,.9])]),
+  // short sides, then volume on top swept to one side
+  ell(hair,[-1.3,46.8,0],[5.2,5.6,5.45]),ell(hair,[-.2,50.4,0],[5.4,2.9,5]),ell(hair,[2.2,51.6,1],[3.6,2.3,4]),
+  ell(hair,[3.4,52.2,-1.2],[2.5,1.7,3]),ell(hair,[.5,52.4,1.8],[3.6,1.8,2.8]),
+  [cap(2.8,8),shirt,[1,31,11],[1,1,1],.5],[cap(2.2,8),skin,[8,27,9.5],[1,1,1],1.45],ell(skin,[14,27.5,8],[2.6,2.6,2.6]),
+  [cap(2.8,8),shirt,[2,31,-10],[1,1,1],.9],[cap(2.2,11),skin,[12,28,-3],[1,1,1],1.45],ell(skin,[20,28,3],[2.6,2.6,2.6])]);
+ const leg=merge([[cap(3.5,5),pant,[0,-4,0]],[cap(2.9,6),pant,[0,-12,0]],[bx(10,4,6.2),shoe,[2,-17,0]]]);
+ return bodies.hero={torso,leg}}
+function preview(){ // draw the chosen character into the menu card
+ const sc=new T.Scene();sc.background=new T.Color(0x2c4034);const cam=new T.PerspectiveCamera(30,1,1,500);
+ sc.add(new T.HemisphereLight(0xffffff,0x665544,2.2));const l=new T.DirectionalLight(0xffffff,1.2);l.position.set(2,1,1);sc.add(l);
+ const b=opt.look==='hero'?heroBody():body(0x2f5f9e);
+ renderer.setPixelRatio(1);renderer.setSize(600,300,false);cam.aspect=2;cam.updateProjectionMatrix();
+ const g=new T.Group();g.add(new T.Mesh(b.torso,vmat));for(const z of[-5,5]){const leg=new T.Mesh(b.leg,vmat);leg.position.set(0,19,z);g.add(leg)}sc.add(g);
+ // left: whole body, right: face close-up
+ renderer.setScissorTest(true);
+ for(const[x,pos,at,ry]of[[0,[130,40,0],[0,27,0],-.45],[300,[52,47,0],[0,46,0],-.3]]){g.rotation.y=ry;cam.aspect=1;cam.updateProjectionMatrix();cam.position.set(...pos);cam.lookAt(...at);renderer.setViewport(x,0,300,300);renderer.setScissor(x,0,300,300);renderer.render(sc,cam)}
+ $('preview').src=renderer.domElement.toDataURL();
+ renderer.setScissorTest(false);renderer.setViewport(0,0,600,300);resize()}
 const gunGeo={};
 function gunShape(k){const len={pistol:12,rifle:28,shotgun:26,sniper:36}[k],d=0x24262a;
  return gunGeo[k]||(gunGeo[k]=merge([[bx(len,4,3),d,[len/2,0,0]],[bx(len*.4,1.8,1.8),0x55585e,[len*1.15,.8,0]],[bx(3,7,2.5),d,[3,-4,0]],
@@ -175,7 +210,7 @@ function buildScene(){
  instanced(geo.rock,M.rock,rocks,(d,p)=>{d.position.set(p.x,p.r*.45,p.y);d.scale.set(p.r,p.r*.8,p.r)});
  instanced(geo.ball,M.bush,bushes,(d,p)=>{d.position.set(p.x,8,p.y);d.scale.set(p.r,26,p.r)});
  zoneMesh=new T.Mesh(new T.CylinderGeometry(1,1,1,64,1,true),new T.MeshBasicMaterial({color:0x8b5cf6,transparent:true,opacity:.3,side:T.DoubleSide,depthWrite:false}));world.add(zoneMesh);
- people=ents.map((e,i)=>{const g=new T.Group(),b=body(i===myId?0x2f5f9e:e.bot?0x8f3b2c:0x6b4a9a);
+ people=ents.map((e,i)=>{const g=new T.Group(),b=e.look==='hero'?heroBody():body(i===myId?0x2f5f9e:e.bot?0x8f3b2c:0x6b4a9a);
   const legL=new T.Mesh(b.leg,vmat),legR=new T.Mesh(b.leg,vmat),gun=new T.Mesh(gunShape('pistol'),vmat),flash=mesh(geo.ball,M.ammo,4,4,4);
   legL.position.set(0,19,-5);legR.position.set(0,19,5);gun.position.set(13,28,6);flash.visible=false;
   g.add(new T.Mesh(b.torso,vmat),legL,legR,gun,flash);world.add(g);
@@ -256,7 +291,7 @@ function myInput(){const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-stick.y,s=(keys.KeyD?
 
 /* ---------- online: the room creator's device is the server ---------- */
 let peer=null,hostConn=null,guests=[],netT=0,sentLoot=-1;
-const PREFIX='india-lastzone-v2-';
+const PREFIX='india-lastzone-v3-';
 const myName=()=>($('name').value.trim()||'Player').slice(0,12);
 const status=t=>$('result').textContent=t;
 function disconnect(){const p=peer;peer=null;hostConn=null;guests=[];if(p)p.destroy()}
@@ -276,7 +311,7 @@ function createRoom(){disconnect();role='host';$('create').disabled=$('join').di
  p.on('connection',conn=>{let g=null;
   conn.on('data',d=>{if(peer!==p||!d)return;
    if(d.t==='hello'&&!g){if(state!=='lobby'||guests.length>=MAXP-1){conn.send({t:'no',why:state!=='lobby'?'That match already started.':'Room is full.'});return}
-    g={conn,name:String(d.name||'Player').slice(0,12),id:-1};guests.push(g);refreshLobby()}
+    g={conn,name:String(d.name||'Player').slice(0,12),look:d.look,id:-1};guests.push(g);refreshLobby()}
    else if(g&&g.id>=0&&ents[g.id]&&!ents[g.id].bot){const e=ents[g.id];
     if(d.t==='in')e.input={mx:num(d.mx,-1,1),my:num(d.my,-1,1),a:num(d.a,-10,10),fire:!!d.fire};
     else if(d.t==='act'&&Object.hasOwn(ACT,d.n)&&!e.dead)ACT[d.n](e)}});
@@ -288,7 +323,7 @@ function joinRoom(){const code=$('code').value.trim().toUpperCase();if(code.leng
  const timer=setTimeout(()=>{if(peer===p&&state==='menu')showHome('Could not connect. Check the code, or put both devices on the same Wi-Fi.')},15000);
  p.on('error',e=>{if(peer!==p)return;clearTimeout(timer);showHome(e.type==='peer-unavailable'?'No room with that code.':'Connection problem. Try again.')});
  p.on('open',()=>{const c=hostConn=p.connect(PREFIX+code,{reliable:true});
-  c.on('open',()=>c.send({t:'hello',name:myName()}));
+  c.on('open',()=>c.send({t:'hello',name:myName(),look:opt.look}));
   c.on('close',()=>{if(peer===p)showHome('The host left the game.')});
   c.on('data',d=>{if(peer!==p)return;clearTimeout(timer);
    if(d.t==='no')showHome(d.why);
@@ -296,12 +331,12 @@ function joinRoom(){const code=$('code').value.trim().toUpperCase();if(code.leng
    else if(d.t==='start'){({walls,floors,props,bushes,loot,ents,zone}=d);shots=[];myId=d.you;begin()}
    else if(d.t==='snap'&&state!=='lobby'){d.e.forEach((o,i)=>Object.assign(ents[i],o));shots=d.s;zone=d.z;if(d.l)loot=d.l}
    else if(d.t==='over')finish(d.winner)})})}
-const pub=e=>({x:e.x,y:e.y,a:e.a,hp:e.hp,guns:e.guns,cur:e.cur,res:e.res,med:e.med,rel:e.rel,heal:e.heal,flash:e.flash,dead:e.dead,kills:e.kills,bot:e.bot,name:e.name});
+const pub=e=>({x:e.x,y:e.y,a:e.a,hp:e.hp,guns:e.guns,cur:e.cur,res:e.res,med:e.med,rel:e.rel,heal:e.heal,flash:e.flash,dead:e.dead,kills:e.kills,bot:e.bot,name:e.name,look:e.look});
 function broadcast(){const s=shots.map(({x,y,vx,vy})=>({x,y,vx,vy})),m={t:'snap',e:ents.map(pub),s,z:zone};
  if(sentLoot!==lootVer){m.l=loot;sentLoot=lootVer}
  for(const g of guests)if(g.conn.open)g.conn.send(m)}
 function startMatch(){
- const names=role==='host'?lobbyNames():[myName()];buildMatch(names);myId=0;sentLoot=lootVer;
+ const names=role==='host'?lobbyNames():[myName()];buildMatch(names,[opt.look,...guests.map(g=>g.look)]);myId=0;sentLoot=lootVer;
  guests.forEach((g,i)=>{g.id=i+1;g.conn.send({t:'start',you:g.id,walls,floors,props,bushes,loot,zone,ents:ents.map(pub)})});begin()}
 function begin(){state='play';yaw=Math.atan2(W/2-me().y,W/2-me().x);resize();buildScene();$('menu').hidden=true;$('play').hidden=false;for(const k in keys)keys[k]=false}
 function finish(winner){state='over';document.exitPointerLock&&document.exitPointerLock();
@@ -319,7 +354,7 @@ function checkEnd(){const alive=ents.filter(e=>!e.dead);
 /* ---------- menu + loop ---------- */
 $('name').value=opt.name;$('name').oninput=()=>{opt.name=$('name').value;save()};
 document.querySelectorAll('[data-k]').forEach(row=>{const k=row.dataset.k,paint=()=>[...row.children].forEach(b=>b.classList.toggle('on',b.dataset.v===opt[k]));
- row.onclick=e=>{const v=e.target.dataset.v;if(v){opt[k]=v;paint();save();resize()}};paint()});
+ row.onclick=e=>{const v=e.target.dataset.v;if(v){opt[k]=v;paint();save();resize();if(k==='look')preview()}};paint()});
 $('solo').onclick=()=>{disconnect();role='solo';startMatch()};
 $('create').onclick=createRoom;$('join').onclick=joinRoom;
 $('startBtn').onclick=()=>{if(role==='host')startMatch()};
@@ -333,5 +368,5 @@ function tick(t){const dt=Math.min(.05,(t-last)/1000);last=t;
  }
  if(state==='play'){syncScene(dt,t/1000);if((hudT-=dt)<=0){hud();hudT=.1}renderer.render(scene,camera)}
  requestAnimationFrame(tick)}
-resize();requestAnimationFrame(tick);
+resize();preview();requestAnimationFrame(tick);
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
