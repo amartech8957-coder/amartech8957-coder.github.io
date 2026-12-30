@@ -6,7 +6,7 @@ const GUNS={
  shotgun:{n:'Shotgun',dmg:11,gap:.8,mag:5,rel:2,spd:750,spr:.2,pel:7,range:270,col:0xff5a4f},
  sniper:{n:'Sniper',dmg:75,gap:1.3,mag:5,rel:2.3,spd:1500,spr:.008,pel:1,range:1000,col:0x6fd0ff}};
 const DIFF={easy:{spr:.2,react:.8,dmg:.5},normal:{spr:.11,react:.45,dmg:.75},hard:{spr:.05,react:.2,dmg:1}};
-const opt={gfx:'med',diff:'normal',name:'',look:'soldier'};
+const opt={gfx:'med',diff:'normal',name:'',look:'soldier',sens:100,size:100,assist:'on'};
 try{Object.assign(opt,JSON.parse(localStorage.getItem('blz')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('blz',JSON.stringify(opt))}catch(e){}};
 const rnd=(a,b)=>a+Math.random()*(b-a),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -72,9 +72,9 @@ function fire(e){const w=e.guns[e.cur],G=GUNS[w.k];if(e.cool>0||e.rel)return;if(
 // if the straight path is blocked, slide around the obstacle instead of stopping
 const SLIDE=[0,.4,-.4,.8,-.8,1.2,-1.2,1.5,-1.5];
 function unstick(e){for(let d=4;d<=200;d+=4)for(let k=0;k<16;k++){const x=e.x+Math.cos(k*TAU/16)*d,y=e.y+Math.sin(k*TAU/16)*d;if(!blocked(x,y,R)){e.x=x;e.y=y;return}}}
-function walk(e,dx,dy,dt){const len=Math.hypot(dx,dy);if(len<.05)return;
+function walk(e,dx,dy,dt,boost=1){const len=Math.hypot(dx,dy);if(len<.05)return;
  if(blocked(e.x,e.y,R))unstick(e);
- const s=(e.bot?150:185)*(e.heal?.45:1)*dt*len,a=Math.atan2(dy,dx);
+ const s=(e.bot?150:185)*(e.heal?.45:1)*boost*dt*len,a=Math.atan2(dy,dx);
  for(const t of SLIDE){const step=s*Math.max(.35,Math.cos(t)),nx=e.x+Math.cos(a+t)*step,ny=e.y+Math.sin(a+t)*step;
   if(!blocked(nx,ny,R)){e.x=nx;e.y=ny;return}}}
 function hurt(e,n,by){if(e.dead)return;e.hp-=n;if(e.hp>0)return;e.hp=0;e.dead=true;
@@ -101,8 +101,8 @@ function bot(e,dt){const D=DIFF[opt.diff];
  e.stuck=Math.hypot(e.x-ox,e.y-oy)<150*dt*.4?e.stuck+dt:Math.max(0,e.stuck-dt);
  if(e.hp<55&&!t)heal(e)}
 function human(e,dt){const i=e.input;let dx=i.mx,dy=i.my;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}
- walk(e,dx,dy,dt);e.a=i.a;
- if(i.fire){const G=GUNS[e.guns[e.cur].k];let bd=.12;const base=i.a; // small aim assist
+ walk(e,dx,dy,dt,i.run&&!i.fire?1.55:1);e.a=i.a;
+ if(i.fire){const G=GUNS[e.guns[e.cur].k];let bd=i.assist?.1:0;const base=i.a; // small aim assist
   for(const o of ents){if(o===e||o.dead||dist(e,o)>G.range||hidden(o,e)||!sight(e,o))continue;
    const t=Math.atan2(o.y-e.y,o.x-e.x),df=Math.abs(Math.atan2(Math.sin(t-base),Math.cos(t-base)));if(df<bd){bd=df;e.a=t}}
   fire(e)}}
@@ -305,7 +305,11 @@ function syncScene(dt,time){
  zoneMesh.position.set(zone.x,150,zone.y);zoneMesh.scale.set(Math.max(1,zone.r),300,Math.max(1,zone.r));
  // camera: behind and above the player you are watching
  const i=ents.indexOf(view),p=people[i],a=me().dead?view.a:yaw,cx=Math.cos(a),cz=Math.sin(a);
- camera.position.set(p.x-cx*125-cz*24,105,p.y-cz*125+cx*24);camera.lookAt(p.x+cx*110-cz*24,20,p.y+cz*110+cx*24)}
+ const zoom=aiming&&!me().dead,sniper=view.guns[view.cur].k==='sniper',fov=zoom?(sniper?22:40):65;
+ if(Math.abs(camera.fov-fov)>.1){camera.fov+=(fov-camera.fov)*Math.min(1,dt*14);camera.updateProjectionMatrix()}
+ const back=zoom?75:125,up=zoom?(sniper?70:80):105;
+ camera.position.set(p.x-cx*back-cz*SIDE,up,p.y-cz*back+cx*SIDE);camera.lookAt(p.x+cx*110-cz*SIDE,20,p.y+cz*110+cx*SIDE);
+ if(zoom&&sniper&&view===me())p.g.visible=false}
 const viewer=()=>me().dead?ents.find(e=>!e.dead)||me():me();
 
 /* ---------- HUD ---------- */
@@ -315,7 +319,9 @@ function hud(){const e=me(),w=e.guns[e.cur];
  $('hp').style.width=e.hp+'%';$('hp').style.background=e.hp<35?'#ff5a4f':'#62d27a';
  $('zoneT').textContent=Math.hypot(e.x-zone.x,e.y-zone.y)>zone.r?'Outside the circle!':zone.wait>0&&zone.r>90?'Circle closes in '+Math.ceil(zone.wait)+'s':'Circle closing';
  $('msg').textContent=e.dead?'You are out. Watching '+viewer().name:'';
- $('weapon').textContent=e.heal?'Healing…':e.rel?'Reloading…':GUNS[w.k].n+'  '+w.ammo+' / '+e.res;
+ $('weapon').textContent=e.heal?'Healing…':e.rel?'Reloading…':'';
+ [0,1].forEach(i=>{const g=e.guns[i],el=$('slot'+i);el.classList.toggle('on',i===e.cur);el.disabled=!g;
+  el.textContent=g?GUNS[g.k].n+'\n'+g.ammo+(i===e.cur?' / '+e.res:''):'Empty'});
  $('bHeal').textContent='Heal ('+e.med+')';const near=!e.dead&&gunNear(e);$('bTake').hidden=!near;if(near)$('bTake').textContent='Take '+GUNS[near.g].n;
  const big=$('map').classList.contains('big'),N=$('map').width,k=N/W;
  mm.fillStyle='#1f4f6b';mm.fillRect(0,0,N,N);mm.fillStyle='#4f7d3b';mm.beginPath();for(const[x,y]of INDIA)mm.lineTo(x*k,y*k);mm.fill();
@@ -329,36 +335,64 @@ $('map').addEventListener('pointerdown',e=>{e.stopPropagation();$('map').classLi
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&state==='play')$('map').classList.toggle('big')});
 
 /* ---------- controls ---------- */
-const keys={},stick={id:null,x:0,y:0},look={id:null};let mouseFire=false,touchFire=null;
-const cv=$('c');
-function turn(px){yaw=(yaw+px*.005)%TAU}
-cv.addEventListener('pointerdown',e=>{if(state!=='play')return;
- if(e.pointerType==='mouse'){look.id=e.pointerId;look.lx=e.clientX;if(e.button===0){mouseFire=true}
+const keys={},stick={id:null,x:0,y:0},look={id:null},fireDrag={id:null};let mouseFire=false,aiming=false,running=false;
+const cv=$('c'),SIDE=24;
+function turn(px){yaw=(yaw+px*.0045*opt.sens/100*(aiming?.5:1))%TAU}
+function knob(x,y){$('stick').firstElementChild.style.transform=`translate(${x*42}px,${y*42}px)`}
+function moveStick(e){let x=(e.clientX-stick.ox)/55,y=(e.clientY-stick.oy)/55;const l=Math.hypot(x,y);
+ if(l>1){x/=l;y/=l}const dead=l<.12;stick.x=dead?0:x;stick.y=dead?0:y;knob(x,y)}
+function dropStick(){stick.id=null;stick.x=stick.y=0;const el=$('stick');el.style.left=el.style.top='';knob(0,0)}
+function setRun(v){running=v;$('bRun').classList.toggle('on',v)}
+function setAim(v){aiming=v;$('bAim').classList.toggle('on',v)}
+function resetControls(){for(const k in keys)keys[k]=false;mouseFire=false;look.id=fireDrag.id=null;dropStick();setRun(false);setAim(false)}
+function grab(el,e){try{el.setPointerCapture(e.pointerId)}catch(x){}}
+cv.addEventListener('pointerdown',e=>{if(state!=='play')return;$('settings').hidden=true;
+ if(e.pointerType==='mouse'){if(e.button===2){setAim(true);return}mouseFire=true;look.id=e.pointerId;look.lx=e.clientX;
   if(!document.pointerLockElement&&cv.requestPointerLock){try{const r=cv.requestPointerLock();r&&r.catch(()=>{})}catch(x){}}return}
- try{cv.setPointerCapture(e.pointerId)}catch(x){}
- if(e.clientX<innerWidth/2){if(stick.id!==null)return;Object.assign(stick,{id:e.pointerId,ox:e.clientX,oy:e.clientY,x:0,y:0});$('stick').style.left=e.clientX+'px';$('stick').style.top=e.clientY+'px';$('stick').hidden=false}
+ grab(cv,e);
+ if(e.clientX<innerWidth*.45&&e.clientY>innerHeight*.3){if(stick.id!==null)return;const el=$('stick');
+  Object.assign(stick,{id:e.pointerId,ox:e.clientX,oy:e.clientY,x:0,y:0});el.style.left=e.clientX+'px';el.style.top=e.clientY+'px'}
  else if(look.id===null){look.id=e.pointerId;look.lx=e.clientX}});
+// the joystick ring itself is also a handle
+$('stick').addEventListener('pointerdown',e=>{e.preventDefault();if(stick.id!==null)return;const r=$('stick').getBoundingClientRect();
+ stick.id=e.pointerId;stick.ox=r.left+r.width/2;stick.oy=r.top+r.height/2;grab($('stick'),e);moveStick(e)});
+$('fire').addEventListener('pointerdown',e=>{e.preventDefault();fireDrag.id=e.pointerId;fireDrag.lx=e.clientX;grab($('fire'),e);$('fire').classList.add('on')});
 addEventListener('pointermove',e=>{
- if(e.pointerType==='mouse'){if(document.pointerLockElement)turn(e.movementX*.6);else if(look.id!==null){turn(e.clientX-look.lx);look.lx=e.clientX}return}
- if(e.pointerId===stick.id){let x=(e.clientX-stick.ox)/50,y=(e.clientY-stick.oy)/50;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}stick.x=x;stick.y=y;$('stick').firstElementChild.style.transform=`translate(${x*35}px,${y*35}px)`}
- else if(e.pointerId===look.id||e.pointerId===touchFire){const s=e.pointerId===look.id?look:fireDrag;turn((e.clientX-s.lx)*1.4);s.lx=e.clientX}});
-const fireDrag={lx:0};
-$('fire').addEventListener('pointerdown',e=>{e.preventDefault();touchFire=e.pointerId;fireDrag.lx=e.clientX});
-function release(e){if(e.pointerType==='mouse')mouseFire=false;if(e.pointerId===stick.id){stick.id=null;stick.x=stick.y=0;$('stick').hidden=true;$('stick').firstElementChild.style.transform=''}
- if(e.pointerId===look.id)look.id=null;if(e.pointerId===touchFire)touchFire=null}
+ if(e.pointerType==='mouse'){if(document.pointerLockElement)turn(e.movementX*.7);else if(look.id!==null){turn(e.clientX-look.lx);look.lx=e.clientX}return}
+ if(e.pointerId===stick.id){moveStick(e);return}
+ const d=e.pointerId===look.id?look:e.pointerId===fireDrag.id?fireDrag:null;if(d){turn((e.clientX-d.lx)*1.6);d.lx=e.clientX}});
+function release(e){if(e.pointerType==='mouse'){mouseFire=false;if(e.button===2)setAim(false)}
+ if(e.pointerId===stick.id)dropStick();if(e.pointerId===look.id)look.id=null;if(e.pointerId===fireDrag.id){fireDrag.id=null;$('fire').classList.remove('on')}}
 addEventListener('pointerup',release);addEventListener('pointercancel',release);
 addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseFire=false;touchFire=stick.id=look.id=null;stick.x=stick.y=0});
+addEventListener('blur',resetControls);
 function act(n){if(state!=='play'||me().dead)return;if(role==='guest')hostConn.send({t:'act',n});else ACT[n](me())}
-addEventListener('keydown',e=>{if(state!=='play')return;keys[e.code]=true;const n={KeyR:'reload',KeyQ:'swap',KeyH:'heal',KeyE:'take'}[e.code];if(n&&!e.repeat)act(n)});
+// buttons answer on touch-down, so they work while another finger is on the joystick
+function press(id,fn){$(id).addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fn()})}
+press('bHeal',()=>act('heal'));press('bReload',()=>act('reload'));press('bTake',()=>act('take'));
+press('bRun',()=>setRun(!running));press('bAim',()=>setAim(!aiming));
+for(const i of[0,1])press('slot'+i,()=>{if(me().cur!==i)act('swap')});
+press('bSet',()=>$('settings').hidden=!$('settings').hidden);
+press('map',()=>$('map').classList.toggle('big'));
+addEventListener('keydown',e=>{if(state!=='play')return;keys[e.code]=true;if(e.repeat)return;
+ const n={KeyR:'reload',KeyQ:'swap',KeyH:'heal',KeyE:'take'}[e.code];if(n)act(n);
+ if((e.code==='Digit1'&&me().cur!==0)||(e.code==='Digit2'&&me().cur!==1))act('swap');
+ if(e.code==='KeyM')$('map').classList.toggle('big')});
 addEventListener('keyup',e=>keys[e.code]=false);
-for(const[id,n]of[['bHeal','heal'],['bReload','reload'],['bSwap','swap'],['bTake','take']])$(id).onclick=()=>act(n);
-function myInput(){const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-stick.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+stick.x,c=Math.cos(yaw),n=Math.sin(yaw);
- return{mx:c*f-n*s,my:n*f+c*s,a:yaw,fire:mouseFire||touchFire!==null}}
+addEventListener('wheel',()=>act('swap'),{passive:true});
+function applyUI(){document.documentElement.style.setProperty('--k',opt.size/100);$('sens').value=opt.sens;$('size').value=opt.size;$('assist').checked=opt.assist==='on'}
+$('sens').oninput=()=>{opt.sens=+$('sens').value;save()};
+$('size').oninput=()=>{opt.size=+$('size').value;save();applyUI()};
+$('assist').onchange=()=>{opt.assist=$('assist').checked?'on':'off';save()};
+function myInput(){const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-stick.y,side=(keys.KeyD?1:0)-(keys.KeyA?1:0)+stick.x,c=Math.cos(yaw),n=Math.sin(yaw);
+ // the camera sits over the right shoulder: angle the shot so it meets the crosshair
+ let d=300,best=.12;const e=me();for(const o of ents){if(o===e||o.dead)continue;const ox=o.x-e.x,oy=o.y-e.y,along=ox*c+oy*n,off=Math.abs(-ox*n+oy*c-SIDE);
+  if(along>30&&off/along<best){best=off/along;d=along}}
+ return{mx:c*f-n*side,my:n*f+c*side,a:yaw+Math.atan2(SIDE,d),fire:mouseFire||fireDrag.id!==null||!!keys.Space,run:running||!!keys.ShiftLeft,assist:opt.assist==='on'}}
 
 /* ---------- online: the room creator's device is the server ---------- */
 let peer=null,hostConn=null,guests=[],netT=0,sentLoot=-1;
-const PREFIX='india-lastzone-v4-';
+const PREFIX='india-lastzone-v5-';
 const myName=()=>($('name').value.trim()||'Player').slice(0,12);
 const status=t=>$('result').textContent=t;
 function disconnect(){const p=peer;peer=null;hostConn=null;guests=[];if(p)p.destroy()}
@@ -380,7 +414,7 @@ function createRoom(){disconnect();role='host';$('create').disabled=$('join').di
    if(d.t==='hello'&&!g){if(state!=='lobby'||guests.length>=MAXP-1){conn.send({t:'no',why:state!=='lobby'?'That match already started.':'Room is full.'});return}
     g={conn,name:String(d.name||'Player').slice(0,12),look:d.look,id:-1};guests.push(g);refreshLobby()}
    else if(g&&g.id>=0&&ents[g.id]&&!ents[g.id].bot){const e=ents[g.id];
-    if(d.t==='in')e.input={mx:num(d.mx,-1,1),my:num(d.my,-1,1),a:num(d.a,-10,10),fire:!!d.fire};
+    if(d.t==='in')e.input={mx:num(d.mx,-1,1),my:num(d.my,-1,1),a:num(d.a,-10,10),fire:!!d.fire,run:!!d.run,assist:!!d.assist};
     else if(d.t==='act'&&Object.hasOwn(ACT,d.n)&&!e.dead)ACT[d.n](e)}});
   conn.on('close',()=>{if(peer!==p||!g)return;guests=guests.filter(x=>x!==g);
    if(state==='lobby')refreshLobby();else if(g.id>=0&&ents[g.id])ents[g.id].bot=true})})}
@@ -405,7 +439,7 @@ function broadcast(){const s=shots.map(({x,y,vx,vy})=>({x,y,vx,vy})),m={t:'snap'
 function startMatch(){
  const names=role==='host'?lobbyNames():[myName()];buildMatch(names,[opt.look,...guests.map(g=>g.look)]);myId=0;sentLoot=lootVer;
  guests.forEach((g,i)=>{g.id=i+1;g.conn.send({t:'start',you:g.id,walls,floors,props,bushes,loot,zone,ents:ents.map(pub)})});begin()}
-function begin(){state='play';yaw=Math.atan2(W/2-me().y,W/2-me().x);resize();buildScene();$('menu').hidden=true;$('play').hidden=false;for(const k in keys)keys[k]=false}
+function begin(){state='play';yaw=Math.atan2(W/2-me().y,W/2-me().x);resize();buildScene();$('menu').hidden=true;$('play').hidden=false;resetControls();$('settings').hidden=true}
 function finish(winner){state='over';document.exitPointerLock&&document.exitPointerLock();
  const e=me(),won=winner===myId;$('menu').hidden=false;$('play').hidden=true;
  status((won?'Winner! You are the last one standing.':(winner>=0?ents[winner].name:'Nobody')+' won the match.')+' Your kills: '+e.kills+'.');
@@ -435,5 +469,5 @@ function tick(t){const dt=Math.min(.05,(t-last)/1000);last=t;
  }
  if(state==='play'){syncScene(dt,t/1000);if((hudT-=dt)<=0){hud();hudT=.1}renderer.render(scene,camera)}
  requestAnimationFrame(tick)}
-resize();preview();requestAnimationFrame(tick);
+applyUI();resize();preview();requestAnimationFrame(tick);
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
