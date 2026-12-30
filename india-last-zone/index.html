@@ -14,7 +14,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14201a;color:var(--fg
 .hud{position:fixed;pointer-events:none;font-weight:700;text-shadow:0 1px 3px #000}
 #stats{left:calc(10px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));font-size:14px;width:180px}
 .bar{height:12px;background:#0008;border-radius:3px;margin:5px 0;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
-#map{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));width:104px;height:104px;border:2px solid #fff5;border-radius:6px;pointer-events:none}
+#map{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));width:104px;height:104px;border:2px solid #fff5;border-radius:6px;touch-action:none;cursor:pointer}
+#map.big{width:min(92vw,80vh);height:min(92vw,80vh);right:50%;top:50%;transform:translate(50%,-50%);z-index:2}
 #msg{left:0;right:0;top:22%;text-align:center;padding:0 16px}
 #weapon{left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom,0px));text-align:center}
 #cross{left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px}
@@ -36,7 +37,7 @@ p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 <canvas id="c"></canvas>
 <div id="play" hidden>
 <div class="hud" id="stats"><div id="alive"></div><div id="kills"></div><div class="bar"><i id="hp"></i></div><div id="zoneT"></div></div>
-<canvas id="map" width="208" height="208"></canvas>
+<canvas id="map" width="720" height="720"></canvas>
 <div class="hud" id="cross">+</div><div class="hud" id="msg"></div><div class="hud" id="weapon"></div>
 <div id="btns"><button id="bHeal">Heal</button><button id="bReload">Reload</button><button id="bSwap">Swap</button><button id="bTake" hidden>Take</button></div>
 <button id="fire" aria-label="Fire">FIRE</button><div id="stick" hidden><i></i></div>
@@ -56,9 +57,11 @@ p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 <p>Room code</p><h1 id="room"></h1><p id="who"></p>
 <div class="row"><button id="startBtn" class="go">Start match</button><button id="leave">Leave</button></div>
 </div>
-<p><b>Phone:</b> left side moves, right side looks, FIRE shoots.<br><b>PC:</b> WASD, mouse to look and shoot, R reload, Q swap, H heal, E take gun, Esc frees the mouse.</p>
+<p style="font-size:11px">Map outline: <a href="https://github.com/datameet/maps" style="color:inherit">DataMeet India</a> (CC BY 4.0), simplified.</p>
+<p><b>Phone:</b> left side moves, right side looks, FIRE shoots, tap the map to enlarge it.<br><b>PC:</b> WASD, mouse to look and shoot, R reload, Q swap, H heal, E take gun, M map, Esc frees the mouse.</p>
 </div></div>
 <script src="three.min.js"></script>
 <script src="peerjs.min.js"></script>
+<script src="india.js"></script>
 <script src="game.js"></script>
 </html>

@@ -1,5 +1,5 @@
 'use strict';
-const $=id=>document.getElementById(id),TAU=Math.PI*2,W=3000,R=16,TOTAL=20,MAXP=8;
+const $=id=>document.getElementById(id),TAU=Math.PI*2,W=9000,R=16,TOTAL=30,MAXP=8;
 const GUNS={
  pistol:{n:'Pistol',dmg:16,gap:.34,mag:12,rel:1.1,spd:800,spr:.04,pel:1,range:460,col:0xcfd6da},
  rifle:{n:'Rifle',dmg:15,gap:.11,mag:30,rel:1.8,spd:1000,spr:.05,pel:1,range:620,col:0xffb02e},
@@ -15,11 +15,20 @@ const num=(v,a,b)=>Number.isFinite(v)?Math.max(a,Math.min(b,v)):0;
 /* ---------- world state (host simulates, guests mirror) ---------- */
 let walls=[],floors=[],props=[],bushes=[],loot=[],ents=[],shots=[],zone=null,myId=0,role='solo',state='menu',yaw=0,nextId=1,lootVer=0;
 const me=()=>ents[myId];
-function blocked(x,y,r){
- for(const w of walls){const cx=Math.max(w.x,Math.min(x,w.x+w.w)),cy=Math.max(w.y,Math.min(y,w.y+w.h));if((x-cx)**2+(y-cy)**2<r*r)return true}
- for(const p of props)if((x-p.x)**2+(y-p.y)**2<(r+p.r)**2)return true;
- return x<r||y<r||x>W-r||y>W-r}
-function spot(r){let x,y,i=0;do{x=rnd(80,W-80);y=rnd(80,W-80)}while(blocked(x,y,r)&&++i<60);return{x,y}}
+const LC=20,LN=W/LC,land=new Uint8Array(LN*LN);
+for(let j=0;j<LN;j++){const y=(j+.5)*LC,xs=[];
+ for(let i=0;i<INDIA.length;i++){const[ax,ay]=INDIA[i],[bx,by]=INDIA[(i+1)%INDIA.length];if((ay>y)!==(by>y))xs.push(ax+(y-ay)/(by-ay)*(bx-ax))}
+ xs.sort((p,q)=>p-q);for(let k=0;k+1<xs.length;k+=2)for(let i=Math.ceil(xs[k]/LC-.5);i<=Math.floor(xs[k+1]/LC-.5);i++)land[j*LN+i]=1}
+const onLand=(x,y)=>x>=0&&y>=0&&x<W&&y<W&&land[(y/LC|0)*LN+(x/LC|0)]===1;
+const CS=200,CN=Math.ceil(W/CS);let cells=[];
+function index(o,x0,y0,x1,y1){for(let j=Math.max(0,(y0-40)/CS|0);j<=Math.min(CN-1,(y1+40)/CS|0);j++)for(let i=Math.max(0,(x0-40)/CS|0);i<=Math.min(CN-1,(x1+40)/CS|0);i++)(cells[j*CN+i]||(cells[j*CN+i]=[])).push(o)}
+function buildGrid(){cells=[];for(const w of walls)index(w,w.x,w.y,w.x+w.w,w.y+w.h);for(const p of props)index(p,p.x-p.r,p.y-p.r,p.x+p.r,p.y+p.r)}
+function solid(x,y,r){const c=cells[(y/CS|0)*CN+(x/CS|0)];if(!c)return false;
+ for(const o of c){if(o.w){const cx=Math.max(o.x,Math.min(x,o.x+o.w)),cy=Math.max(o.y,Math.min(y,o.y+o.h));if((x-cx)**2+(y-cy)**2<r*r)return true}
+  else if((x-o.x)**2+(y-o.y)**2<(r+o.r)**2)return true}
+ return false}
+const blocked=(x,y,r)=>!onLand(x,y)||solid(x,y,r);
+function spot(r){let x,y,i=0;do{x=rnd(80,W-80);y=rnd(80,W-80)}while(blocked(x,y,r)&&++i<300);return{x,y}}
 const drop=(x,y,o)=>{loot.push({i:nextId++,x,y,...o});lootVer++};
 const gunItem=()=>{const r=Math.random();return{t:'gun',g:r<.45?'rifle':r<.7?'shotgun':r<.85?'sniper':'pistol'}};
 function house(x,y,w,h){const t=14,d=80,hw=(w-d)/2,hh=(h-d)/2;floors.push({x,y,w,h});
@@ -31,15 +40,20 @@ const fighter=(p,bot,name)=>({x:p.x,y:p.y,bot,name,hp:100,a:rnd(0,TAU),guns:[wea
  input:{mx:0,my:0,a:0,fire:false},tx:p.x,ty:p.y,think:0,see:null,seeT:0,stuck:0,side:1});
 
 function buildMatch(names){
- walls=[];floors=[];props=[];bushes=[];loot=[];shots=[];ents=[];nextId=1;
- for(let i=0;i<4;i++)for(let j=0;j<4;j++)if(Math.random()<.7)house(180+i*730+rnd(0,180),180+j*730+rnd(0,180),rnd(210,300),rnd(190,270));
- for(let i=0;i<150;i++){const p=spot(50),tree=i<110;props.push({x:p.x,y:p.y,r:tree?rnd(16,24):rnd(20,34),tree})}
- for(let i=0;i<80;i++){const p=spot(20);bushes.push({x:p.x,y:p.y,r:rnd(30,46)})}
- for(let i=0;i<60;i++){const p=spot(20),r=Math.random();drop(p.x,p.y,r<.4?gunItem():r<.7?{t:'ammo'}:{t:'med'})}
+ walls=[];floors=[];props=[];bushes=[];loot=[];shots=[];ents=[];nextId=1;cells=[];
+ const tryHouse=(x,y)=>{const w=rnd(210,300),h=rnd(190,270);
+  if([[0,0],[w,0],[0,h],[w,h]].every(([a,b])=>onLand(x+a,y+b))&&!floors.some(f=>x<f.x+f.w+60&&f.x<x+w+60&&y<f.y+f.h+60&&f.y<y+h+60))house(x,y,w,h)};
+ for(const[,cx,cy]of CITIES)for(let i=0;i<10;i++)tryHouse(cx+rnd(-450,250),cy+rnd(-450,250));
+ for(let i=0;i<450;i++)tryHouse(rnd(0,W),rnd(0,W));
+ const clear=r=>{let p,n=0;do{p=spot(50)}while(floors.some(f=>p.x>f.x-r&&p.x<f.x+f.w+r&&p.y>f.y-r&&p.y<f.y+f.h+r)&&++n<20);return p};
+ for(let i=0;i<900;i++){const p=clear(40),tree=i<660;props.push({x:p.x,y:p.y,r:tree?rnd(16,24):rnd(20,34),tree})}
+ buildGrid();
+ for(let i=0;i<450;i++){const p=spot(20);bushes.push({x:p.x,y:p.y,r:rnd(30,46)})}
+ for(let i=0;i<300;i++){const p=spot(20),r=Math.random();drop(p.x,p.y,r<.4?gunItem():r<.7?{t:'ammo'}:{t:'med'})}
  for(let i=0;i<TOTAL;i++){let p,n=0;do{p=spot(30)}while(ents.some(e=>dist(e,p)<300)&&++n<40);
   ents.push(fighter(p,i>=names.length,i<names.length?names[i]:'Bot '+i))}
- zone={x:W/2,y:W/2,r:2150,nx:W/2,ny:W/2,nr:2150,wait:30,sp:0,mx:0,my:0,dps:3};nextZone()}
-function nextZone(){zone.nr=zone.r*.6;const a=rnd(0,TAU),d=rnd(0,(zone.r-zone.nr)*.7);zone.nx=zone.x+Math.cos(a)*d;zone.ny=zone.y+Math.sin(a)*d;zone.wait=28;zone.sp=0}
+ zone={x:W/2,y:W/2,r:6500,nx:W/2,ny:W/2,nr:6500,wait:45,sp:0,mx:0,my:0,dps:3};nextZone()}
+function nextZone(){zone.nr=zone.r*.6;let x,y,n=0;do{const a=rnd(0,TAU),d=rnd(0,(zone.r-zone.nr)*.9);x=zone.x+Math.cos(a)*d;y=zone.y+Math.sin(a)*d}while(!onLand(x,y)&&++n<100);if(n>=100){x=zone.x;y=zone.y}zone.nx=x;zone.ny=y;zone.wait=28;zone.sp=0}
 
 /* ---------- simulation ---------- */
 function reload(e){const w=e.guns[e.cur];if(!e.rel&&w.ammo<GUNS[w.k].mag&&(e.bot||e.res>0)){e.rel=GUNS[w.k].rel;e.heal=0}}
@@ -57,7 +71,7 @@ function walk(e,dx,dy,dt){const s=(e.bot?150:185)*(e.heal?.45:1)*dt,nx=e.x+dx*s,
 function hurt(e,n,by){if(e.dead)return;e.hp-=n;if(e.hp>0)return;e.hp=0;e.dead=true;
  const w=e.guns[e.cur];if(w.k!=='pistol')drop(e.x,e.y,{t:'gun',g:w.k});drop(e.x+20,e.y,{t:'ammo'});if(Math.random()<.5)drop(e.x-20,e.y,{t:'med'});
  if(by)by.kills++}
-function sight(a,b){const n=Math.ceil(dist(a,b)/24);for(let i=1;i<n;i++)if(blocked(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,2))return false;return true}
+function sight(a,b){const n=Math.ceil(dist(a,b)/24);for(let i=1;i<n;i++)if(solid(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,2))return false;return true}
 const hidden=(o,from)=>dist(o,from)>90&&o.flash<=0&&bushes.some(b=>dist(o,b)<b.r);
 function bot(e,dt){const D=DIFF[opt.diff];
  if((e.think-=dt)<=0){e.think=rnd(.2,.35);let best=null,bd=430;
@@ -85,7 +99,7 @@ function human(e,dt){const i=e.input;let dx=i.mx,dy=i.my;const l=Math.hypot(dx,d
   fire(e)}}
 function simulate(dt){
  if(zone.wait>0)zone.wait-=dt;
- else if(zone.r>90){if(!zone.sp){zone.sp=(zone.r-zone.nr)/20;zone.mx=(zone.nx-zone.x)/20;zone.my=(zone.ny-zone.y)/20}
+ else if(zone.r>90){if(!zone.sp){const T0=Math.max(20,(zone.r-zone.nr)/100);zone.sp=(zone.r-zone.nr)/T0;zone.mx=(zone.nx-zone.x)/T0;zone.my=(zone.ny-zone.y)/T0}
   zone.r-=zone.sp*dt;zone.x+=zone.mx*dt;zone.y+=zone.my*dt;if(zone.r<=zone.nr){zone.r=zone.nr;zone.dps+=3;if(zone.r>90)nextZone()}}
  else zone.r=Math.max(0,zone.r-6*dt);
  for(const e of ents){if(e.dead)continue;e.cool=Math.max(0,e.cool-dt);e.flash-=dt;
@@ -102,7 +116,7 @@ function simulate(dt){
    else if(e.guns.length<2){e.guns.push(weapon(l.g));e.cur=1;e.rel=0}else got=false;
    if(got){loot.splice(i,1);lootVer++}}}
  for(let i=shots.length-1;i>=0;i--){const s=shots[i];s.life-=dt;let done=s.life<=0;const n=Math.ceil(Math.hypot(s.vx,s.vy)*dt/10);
-  for(let k=0;k<n&&!done;k++){s.x+=s.vx*dt/n;s.y+=s.vy*dt/n;if(blocked(s.x,s.y,2)){done=true;break}
+  for(let k=0;k<n&&!done;k++){s.x+=s.vx*dt/n;s.y+=s.vy*dt/n;if(solid(s.x,s.y,2)){done=true;break}
    for(const e of ents)if(e!==s.by&&!e.dead&&(e.x-s.x)**2+(e.y-s.y)**2<(R+2)**2){hurt(e,s.dmg,s.by);done=true;break}}
   if(done)shots.splice(i,1)}}
 
@@ -120,6 +134,28 @@ const geo={box:new T.BoxGeometry(1,1,1),cyl:new T.CylinderGeometry(1,1,1,7),cone
 const M={ground:mat(0x5d8c46),floor:mat(0xa98c66),wall:mat(0xc9775a),trunk:mat(0x6b4a2c),leaf:mat(0x2b6a32),rock:mat(0x8b9089),bush:mat(0x3c7f3d),
  skin:mat(0xe8b98f),mine:mat(0x2f6fd6),foe:mat(0xc4472f),friend:mat(0x8a4fd0),dark:mat(0x333333),white:mat(0xffffff),red:mat(0xe0362c),ammo:mat(0xe6c24a)};
 for(const k in GUNS)M[k]=mat(GUNS[k].col);
+// merge coloured parts into one mesh, so a detailed body costs few draw calls
+const vmat=new T.MeshStandardMaterial({vertexColors:true,roughness:.85});
+function merge(parts){const pos=[],nor=[],col=[];
+ for(const[g,c,p=[0,0,0],sc=[1,1,1],rz=0]of parts){const q=g.index?g.toNonIndexed():g.clone();q.scale(...sc);q.rotateZ(rz);q.translate(...p);
+  const k=new T.Color(c);pos.push(...q.attributes.position.array);nor.push(...q.attributes.normal.array);for(let i=0;i<q.attributes.position.count;i++)col.push(k.r,k.g,k.b);q.dispose()}
+ const o=new T.BufferGeometry();for(const[n,v]of[['position',pos],['normal',nor],['color',col]])o.setAttribute(n,new T.Float32BufferAttribute(v,3));return o}
+const cap=(r,l)=>new T.CapsuleGeometry(r,l,3,8),ball=r=>new T.SphereGeometry(r,10,8),bx=(x,y,z)=>new T.BoxGeometry(x,y,z);
+const bodies={};
+function body(shirt){if(bodies[shirt])return bodies[shirt];const skin=0xc68a62,pant=0x4a4a3a,boot=0x2a2019,vest=0x2f3526;
+ const torso=merge([[cap(6.5,9),shirt,[0,28,0],[.95,1,1.45]],[bx(12,11,19),vest,[.5,29,0]],[bx(2,4,5),0x222a1c,[7,26,-5]],[bx(2,4,5),0x222a1c,[7,26,5]],
+  [bx(9,13,13),0x5a4a30,[-9,29,0]],[cap(5,4),pant,[0,19,0],[.95,.7,1.4]],
+  [cap(2.6,3),skin,[0,39,0]],[ball(6),skin,[.5,45,0],[.95,1.08,.92]],[ball(1.2),skin,[6.2,44,0]],[ball(.8),0x1a120c,[5.8,46,-2.2]],[ball(.8),0x1a120c,[5.8,46,2.2]],
+  [ball(6.4),0x1a120c,[-1.2,45.5,0],[.95,1.05,1]],[new T.SphereGeometry(7,12,6,0,TAU,0,Math.PI/2),0x4d5a32,[0,47,0],[1.05,.85,1]],
+  // arms reach forward to the gun
+  [cap(2.8,8),shirt,[1,31,11],[1,1,1],.5],[cap(2.3,8),skin,[8,27,9.5],[1,1,1],1.45],[ball(2.6),skin,[14,27.5,8]],
+  [cap(2.8,8),shirt,[2,31,-10],[1,1,1],.9],[cap(2.3,11),skin,[12,28,-3],[1,1,1],1.45],[ball(2.6),skin,[20,28,3]]]);
+ const leg=merge([[cap(3.6,5),pant,[0,-4,0]],[cap(2.9,6),pant,[0,-12,0]],[bx(10,4,6.5),boot,[2,-17,0]]]);
+ return bodies[shirt]={torso,leg}}
+const gunGeo={};
+function gunShape(k){const len={pistol:12,rifle:28,shotgun:26,sniper:36}[k],d=0x24262a;
+ return gunGeo[k]||(gunGeo[k]=merge([[bx(len,4,3),d,[len/2,0,0]],[bx(len*.4,1.8,1.8),0x55585e,[len*1.15,.8,0]],[bx(3,7,2.5),d,[3,-4,0]],
+  [bx(k==='pistol'?0:5,3,3.2),GUNS[k].col,[len*.55,-.5,0]],...(k==='pistol'?[]:[[bx(9,5,3),0x5b3a1e,[-4,-1,0]],[bx(3,7,2.5),d,[len*.45,-4.5,0],[1,1,1],.25]]),...(k==='sniper'?[[bx(12,3,3),d,[len*.4,3.5,0]]]:[])]))}
 const mesh=(g,m,sx,sy,sz,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.scale.set(sx,sy,sz);o.position.set(x,y,z);return o};
 let world=new T.Group(),people=[],lootMeshes=new Map(),shotPool=[],zoneMesh;
 scene.add(world);
@@ -127,20 +163,23 @@ function instanced(g,m,list,fn){if(!list.length)return;const o=new T.InstancedMe
  list.forEach((p,i)=>{fn(d,p);d.updateMatrix();o.setMatrixAt(i,d.matrix)});o.computeBoundingSphere();world.add(o)}
 function buildScene(){
  world.children.forEach(o=>o.isInstancedMesh&&o.dispose());scene.remove(world);world=new T.Group();scene.add(world);lootMeshes=new Map();shotPool=[];
- world.add(mesh(geo.box,M.ground,W,2,W,W/2,-1,W/2));
- world.add(mesh(geo.box,mat(0x2a6788),W*4,2,W*4,W/2,-6,W/2));
+ const sg=new T.ShapeGeometry(new T.Shape(INDIA.map(([x,y])=>new T.Vector2(x,y))));sg.rotateX(Math.PI/2);
+ world.add(new T.Mesh(sg,new T.MeshLambertMaterial({color:0x5d8c46,side:T.DoubleSide})));
+ world.add(new T.Line(new T.BufferGeometry().setFromPoints([...INDIA,INDIA[0]].map(([x,y])=>new T.Vector3(x,2,y))),new T.LineBasicMaterial({color:0xe8d9a8})));
+ world.add(mesh(geo.box,mat(0x2a6788),W*3,2,W*3,W/2,-6,W/2));
  for(const f of floors)world.add(mesh(geo.box,M.floor,f.w,1,f.h,f.x+f.w/2,.5,f.y+f.h/2));
- for(const w of walls)world.add(mesh(geo.box,M.wall,w.w,48,w.h,w.x+w.w/2,24,w.y+w.h/2));
+ instanced(geo.box,M.wall,walls,(d,w)=>{d.position.set(w.x+w.w/2,32,w.y+w.h/2);d.scale.set(w.w,64,w.h)});
  const trees=props.filter(p=>p.tree),rocks=props.filter(p=>!p.tree);
  instanced(geo.cyl,M.trunk,trees,(d,p)=>{d.position.set(p.x,30,p.y);d.scale.set(p.r*.45,60,p.r*.45)});
  instanced(geo.cone,M.leaf,trees,(d,p)=>{d.position.set(p.x,95,p.y);d.scale.set(p.r*2,90,p.r*2)});
  instanced(geo.rock,M.rock,rocks,(d,p)=>{d.position.set(p.x,p.r*.45,p.y);d.scale.set(p.r,p.r*.8,p.r)});
  instanced(geo.ball,M.bush,bushes,(d,p)=>{d.position.set(p.x,8,p.y);d.scale.set(p.r,26,p.r)});
  zoneMesh=new T.Mesh(new T.CylinderGeometry(1,1,1,64,1,true),new T.MeshBasicMaterial({color:0x8b5cf6,transparent:true,opacity:.3,side:T.DoubleSide,depthWrite:false}));world.add(zoneMesh);
- people=ents.map((e,i)=>{const g=new T.Group(),skin=i===myId?M.mine:e.bot?M.foe:M.friend;
-  const legL=mesh(geo.box,M.dark,7,16,7,0,8,-6),legR=mesh(geo.box,M.dark,7,16,7,0,8,6),gun=mesh(geo.box,M.pistol,26,4,4,15,28,8);
-  g.add(legL,legR,mesh(geo.box,skin,12,20,22,0,26,0),mesh(geo.ball,M.skin,8,8,8,0,44,0),gun);world.add(g);
-  return{g,legL,legR,gun,x:e.x,y:e.y,step:0}})}
+ people=ents.map((e,i)=>{const g=new T.Group(),b=body(i===myId?0x2f5f9e:e.bot?0x8f3b2c:0x6b4a9a);
+  const legL=new T.Mesh(b.leg,vmat),legR=new T.Mesh(b.leg,vmat),gun=new T.Mesh(gunShape('pistol'),vmat),flash=mesh(geo.ball,M.ammo,4,4,4);
+  legL.position.set(0,19,-5);legR.position.set(0,19,5);gun.position.set(13,28,6);flash.visible=false;
+  g.add(new T.Mesh(b.torso,vmat),legL,legR,gun,flash);world.add(g);
+  return{g,legL,legR,gun,flash,x:e.x,y:e.y,step:0}})}
 function lootMesh(l){const g=new T.Group();
  if(l.t==='med')g.add(mesh(geo.box,M.white,16,11,16),mesh(geo.box,M.red,12,2,4,0,6,0),mesh(geo.box,M.red,4,2,12,0,6,0));
  else if(l.t==='ammo')g.add(mesh(geo.box,M.ammo,14,9,10));
@@ -156,8 +195,9 @@ function syncScene(dt,time){
   if(Math.hypot(e.x-p.x,e.y-p.y)>200){p.x=e.x;p.y=e.y}else{p.x+=(e.x-p.x)*k;p.y+=(e.y-p.y)*k}
   const moving=Math.hypot(p.x-ox,p.y-oy)>.4;p.step+=moving?dt*12:0;
   p.g.visible=!e.dead&&(e===view||!hidden(e,view));p.g.position.set(p.x,0,p.y);p.g.rotation.y=-(i===myId&&!e.dead?yaw:e.a);
-  p.legL.position.x=moving?Math.sin(p.step)*7:0;p.legR.position.x=-p.legL.position.x;
-  p.gun.material=e.flash>0?M.white:M[e.guns[e.cur].k]});
+  p.legL.rotation.z=moving?Math.sin(p.step)*.65:0;p.legR.rotation.z=-p.legL.rotation.z;
+  const k2=e.guns[e.cur].k;p.gun.geometry=gunShape(k2);p.flash.visible=e.flash>0;p.flash.position.set(13+{pistol:19,rifle:42,shotgun:40,sniper:52}[k2],29,6);
+  if(e!==view&&Math.hypot(p.x-view.x,p.y-view.y)>camera.far)p.g.visible=false});
  while(shotPool.length<shots.length){const s=mesh(geo.box,M.ammo,18,2,2);shotPool.push(s);world.add(s)}
  shotPool.forEach((m,i)=>{const s=shots[i];m.visible=!!s;if(s){if(role==='guest'){s.x+=s.vx*dt;s.y+=s.vy*dt}m.position.set(s.x,28,s.y);m.rotation.y=-Math.atan2(s.vy,s.vx)}});
  zoneMesh.position.set(zone.x,150,zone.y);zoneMesh.scale.set(Math.max(1,zone.r),300,Math.max(1,zone.r));
@@ -175,9 +215,16 @@ function hud(){const e=me(),w=e.guns[e.cur];
  $('msg').textContent=e.dead?'You are out. Watching '+viewer().name:'';
  $('weapon').textContent=e.heal?'Healing…':e.rel?'Reloading…':GUNS[w.k].n+'  '+w.ammo+' / '+e.res;
  $('bHeal').textContent='Heal ('+e.med+')';const near=!e.dead&&gunNear(e);$('bTake').hidden=!near;if(near)$('bTake').textContent='Take '+GUNS[near.g].n;
- const k=208/W;mm.fillStyle='#33552a';mm.fillRect(0,0,208,208);mm.fillStyle='#a98c66';for(const f of floors)mm.fillRect(f.x*k,f.y*k,f.w*k,f.h*k);
+ const big=$('map').classList.contains('big'),N=$('map').width,k=N/W;
+ mm.fillStyle='#1f4f6b';mm.fillRect(0,0,N,N);mm.fillStyle='#4f7d3b';mm.beginPath();for(const[x,y]of INDIA)mm.lineTo(x*k,y*k);mm.fill();
+ mm.fillStyle='#d9c08f';for(const f of floors)mm.fillRect(f.x*k,f.y*k,Math.max(2,f.w*k),Math.max(2,f.h*k));
+ if(big){mm.font='700 17px system-ui';mm.textAlign='center';mm.fillStyle='#fff';for(const[n,x,y]of CITIES)mm.fillText(n,x*k,y*k)}
  mm.lineWidth=3;mm.strokeStyle='#fff';mm.beginPath();mm.arc(zone.x*k,zone.y*k,zone.r*k,0,TAU);mm.stroke();
- mm.save();mm.translate(e.x*k,e.y*k);mm.rotate(yaw);mm.fillStyle='#6fd0ff';mm.beginPath();mm.moveTo(9,0);mm.lineTo(-6,6);mm.lineTo(-6,-6);mm.fill();mm.restore()}
+ if(zone.r>90){mm.strokeStyle='#ffb02e';mm.beginPath();mm.arc(zone.nx*k,zone.ny*k,zone.nr*k,0,TAU);mm.stroke()}
+ mm.save();mm.translate(e.x*k,e.y*k);mm.rotate(yaw);mm.fillStyle='#6fe0ff';mm.beginPath();mm.moveTo(14,0);mm.lineTo(-9,9);mm.lineTo(-9,-9);mm.fill();mm.restore();
+ const near2=CITIES.reduce((a,c)=>Math.hypot(c[1]-e.x,c[2]-e.y)<Math.hypot(a[1]-e.x,a[2]-e.y)?c:a);$('alive').textContent+=' · near '+near2[0]}
+$('map').addEventListener('pointerdown',e=>{e.stopPropagation();$('map').classList.toggle('big')});
+addEventListener('keydown',e=>{if(e.code==='KeyM'&&state==='play')$('map').classList.toggle('big')});
 
 /* ---------- controls ---------- */
 const keys={},stick={id:null,x:0,y:0},look={id:null};let mouseFire=false,touchFire=null;
@@ -209,7 +256,7 @@ function myInput(){const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-stick.y,s=(keys.KeyD?
 
 /* ---------- online: the room creator's device is the server ---------- */
 let peer=null,hostConn=null,guests=[],netT=0,sentLoot=-1;
-const PREFIX='india-lastzone-v1-';
+const PREFIX='india-lastzone-v2-';
 const myName=()=>($('name').value.trim()||'Player').slice(0,12);
 const status=t=>$('result').textContent=t;
 function disconnect(){const p=peer;peer=null;hostConn=null;guests=[];if(p)p.destroy()}
