@@ -29,7 +29,7 @@ function solid(x,y,r){const c=cells[(y/CS|0)*CN+(x/CS|0)];if(!c)return false;
  return false}
 const blocked=(x,y,r)=>!onLand(x,y)||solid(x,y,r);
 function spot(r){let x,y,i=0;do{x=rnd(80,W-80);y=rnd(80,W-80)}while(blocked(x,y,r)&&++i<300);return{x,y}}
-const drop=(x,y,o)=>{loot.push({i:nextId++,x,y,...o});lootVer++};
+const drop=(x,y,o)=>{if(blocked(x,y,8)){const q={x,y};unstick(q);x=q.x;y=q.y}loot.push({i:nextId++,x,y,...o});lootVer++};
 const gunItem=()=>{const r=Math.random();return{t:'gun',g:r<.45?'rifle':r<.7?'shotgun':r<.85?'sniper':'pistol'}};
 function house(x,y,w,h){const t=14,d=80,hw=(w-d)/2,hh=(h-d)/2;floors.push({x,y,w,h});
  walls.push({x,y,w:hw,h:t},{x:x+w-hw,y,w:hw,h:t},{x,y:y+h-t,w:hw,h:t},{x:x+w-hw,y:y+h-t,w:hw,h:t},
@@ -46,7 +46,9 @@ function buildMatch(names,looks=[]){
  for(const[,cx,cy]of CITIES)for(let i=0;i<10;i++)tryHouse(cx+rnd(-450,250),cy+rnd(-450,250));
  for(let i=0;i<450;i++)tryHouse(rnd(0,W),rnd(0,W));
  const clear=r=>{let p,n=0;do{p=spot(50)}while(floors.some(f=>p.x>f.x-r&&p.x<f.x+f.w+r&&p.y>f.y-r&&p.y<f.y+f.h+r)&&++n<20);return p};
- for(let i=0;i<900;i++){const p=clear(40),tree=i<660;props.push({x:p.x,y:p.y,r:tree?rnd(16,24):rnd(20,34),tree})}
+ const G=R*2+10,fits=p=>onLand(p.x,p.y)&&[0,1,2,3,4,5,6,7].every(k=>onLand(p.x+Math.cos(k*TAU/8)*(p.r+G),p.y+Math.sin(k*TAU/8)*(p.r+G)))&&
+  !walls.some(w=>Math.hypot(p.x-Math.max(w.x,Math.min(p.x,w.x+w.w)),p.y-Math.max(w.y,Math.min(p.y,w.y+w.h)))<p.r+G)&&!props.some(q=>dist(p,q)<p.r+q.r+G);
+ for(let i=0;i<900;i++){const tree=i<660,r=tree?rnd(16,24):rnd(20,34);for(let n=0;n<20;n++){const p=clear(40);p.r=r;if(fits(p)){props.push({x:p.x,y:p.y,r,tree});break}}}
  buildGrid();
  for(let i=0;i<450;i++){const p=spot(20);bushes.push({x:p.x,y:p.y,r:rnd(30,46)})}
  for(let i=0;i<300;i++){const p=spot(20),r=Math.random();drop(p.x,p.y,r<.4?gunItem():r<.7?{t:'ammo'}:{t:'med'})}
@@ -67,7 +69,14 @@ function fire(e){const w=e.guns[e.cur],G=GUNS[w.k];if(e.cool>0||e.rel)return;if(
  for(let i=0;i<G.pel;i++){const a=e.a+rnd(-G.spr,G.spr)+(e.bot?rnd(-D.spr,D.spr):0);
   shots.push({x:e.x,y:e.y,vx:Math.cos(a)*G.spd,vy:Math.sin(a)*G.spd,life:G.range/G.spd,dmg:G.dmg*(e.bot?D.dmg:1),by:e})}
  if(!w.ammo)reload(e)}
-function walk(e,dx,dy,dt){const s=(e.bot?150:185)*(e.heal?.45:1)*dt,nx=e.x+dx*s,ny=e.y+dy*s;if(!blocked(nx,e.y,R))e.x=nx;if(!blocked(e.x,ny,R))e.y=ny}
+// if the straight path is blocked, slide around the obstacle instead of stopping
+const SLIDE=[0,.4,-.4,.8,-.8,1.2,-1.2,1.5,-1.5];
+function unstick(e){for(let d=4;d<=200;d+=4)for(let k=0;k<16;k++){const x=e.x+Math.cos(k*TAU/16)*d,y=e.y+Math.sin(k*TAU/16)*d;if(!blocked(x,y,R)){e.x=x;e.y=y;return}}}
+function walk(e,dx,dy,dt){const len=Math.hypot(dx,dy);if(len<.05)return;
+ if(blocked(e.x,e.y,R))unstick(e);
+ const s=(e.bot?150:185)*(e.heal?.45:1)*dt*len,a=Math.atan2(dy,dx);
+ for(const t of SLIDE){const step=s*Math.max(.35,Math.cos(t)),nx=e.x+Math.cos(a+t)*step,ny=e.y+Math.sin(a+t)*step;
+  if(!blocked(nx,ny,R)){e.x=nx;e.y=ny;return}}}
 function hurt(e,n,by){if(e.dead)return;e.hp-=n;if(e.hp>0)return;e.hp=0;e.dead=true;
  const w=e.guns[e.cur];if(w.k!=='pistol')drop(e.x,e.y,{t:'gun',g:w.k});drop(e.x+20,e.y,{t:'ammo'});if(Math.random()<.5)drop(e.x-20,e.y,{t:'med'});
  if(by)by.kills++}
@@ -349,7 +358,7 @@ function myInput(){const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-stick.y,s=(keys.KeyD?
 
 /* ---------- online: the room creator's device is the server ---------- */
 let peer=null,hostConn=null,guests=[],netT=0,sentLoot=-1;
-const PREFIX='india-lastzone-v3-';
+const PREFIX='india-lastzone-v4-';
 const myName=()=>($('name').value.trim()||'Player').slice(0,12);
 const status=t=>$('result').textContent=t;
 function disconnect(){const p=peer;peer=null;hostConn=null;guests=[];if(p)p.destroy()}
