@@ -565,6 +565,13 @@ document.querySelectorAll('[data-k]').forEach(row=>{const k=row.dataset.k,paint=
 async function goLandscape(){if(!matchMedia('(pointer:coarse)').matches)return;
  try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:'hide'});await screen.orientation.lock('landscape')}catch(e){}}
 for(const id of['solo','create','join','startBtn'])$(id).addEventListener('click',goLandscape);
+// install button: use the browser's own prompt where there is one, otherwise explain
+let installPrompt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
+addEventListener('appinstalled',()=>$('install').hidden=true);
+if(matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches&&!document.fullscreenElement)$('install').hidden=true;
+$('install').onclick=async()=>{if(installPrompt){installPrompt.prompt();installPrompt=null;return}
+ $('howto').hidden=false;$('howto').textContent=/iphone|ipad/i.test(navigator.userAgent)?'iPhone: open in Safari, tap Share, then Add to Home Screen.':'Open in Chrome or Edge, then choose Install app or Add to Home screen from the browser menu.'};
 $('solo').onclick=()=>{disconnect();role='solo';startMatch()};
 $('create').onclick=createRoom;$('join').onclick=joinRoom;
 $('startBtn').onclick=()=>{if(role==='host')startMatch()};

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://amartech8957-coder.github.io/sitemap.xml
