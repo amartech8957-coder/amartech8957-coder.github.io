@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#14201a">
+<title>India Last Zone</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--panel:#1d2c24ee;--fg:#eef3e6;--dim:#a9b8a6;--accent:#ffb02e;--ok:#62d27a;color-scheme:dark}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#14201a;color:var(--fg);font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;pointer-events:none;font-weight:700;text-shadow:0 1px 3px #000}
+#stats{left:calc(10px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));font-size:14px;width:180px}
+.bar{height:12px;background:#0008;border-radius:3px;margin:5px 0;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+#map{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));width:104px;height:104px;border:2px solid #fff5;border-radius:6px;pointer-events:none}
+#msg{left:0;right:0;top:22%;text-align:center;padding:0 16px}
+#weapon{left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom,0px));text-align:center}
+#cross{left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px}
+#btns{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(36px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;white-space:nowrap}
+#fire{position:fixed;right:calc(24px + env(safe-area-inset-right,0px));bottom:calc(90px + env(safe-area-inset-bottom,0px));width:84px;height:84px;border-radius:50%;background:#ff5a4fbb;touch-action:none}
+#stick{position:fixed;width:100px;height:100px;margin:-50px;border-radius:50%;background:#fff2;pointer-events:none}
+#stick i{position:absolute;left:28px;top:28px;width:44px;height:44px;border-radius:50%;background:#fff8}
+button,input{font:700 15px system-ui,sans-serif;color:var(--fg);background:var(--panel);border:1px solid #fff3;border-radius:8px;padding:10px 12px;box-sizing:border-box}
+button{cursor:pointer;touch-action:manipulation}
+button.on,.go{background:var(--accent);color:#211700;border-color:var(--accent)}
+button:disabled{opacity:.5}
+input{width:100%;min-width:0;user-select:text;-webkit-user-select:text}
+#menu{position:fixed;inset:0;display:flex;overflow:auto;padding:16px;background:#0b130fcc;touch-action:pan-y}
+.card{margin:auto;width:100%;max-width:400px;box-sizing:border-box;background:var(--panel);border-radius:14px;padding:18px}
+h1{margin:0 0 8px;color:var(--accent);font-size:30px}
+p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
+.row{display:flex;gap:6px;margin:6px 0}.row>*{flex:1;min-width:0}
+</style>
+<canvas id="c"></canvas>
+<div id="play" hidden>
+<div class="hud" id="stats"><div id="alive"></div><div id="kills"></div><div class="bar"><i id="hp"></i></div><div id="zoneT"></div></div>
+<canvas id="map" width="208" height="208"></canvas>
+<div class="hud" id="cross">+</div><div class="hud" id="msg"></div><div class="hud" id="weapon"></div>
+<div id="btns"><button id="bHeal">Heal</button><button id="bReload">Reload</button><button id="bSwap">Swap</button><button id="bTake" hidden>Take</button></div>
+<button id="fire" aria-label="Fire">FIRE</button><div id="stick" hidden><i></i></div>
+</div>
+<div id="menu"><div class="card">
+<h1>INDIA LAST ZONE</h1>
+<p id="result">Loot guns, stay inside the circle and be the last one standing.</p>
+<div id="home">
+<input id="name" maxlength="12" placeholder="Your name" aria-label="Your name">
+<div class="row" data-k="gfx"><button data-v="low">Low</button><button data-v="med">Medium</button><button data-v="high">High</button></div>
+<div class="row" data-k="diff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div>
+<div class="row"><button id="solo" class="go">Play with bots</button></div>
+<div class="row"><button id="create">Create online room</button></div>
+<div class="row"><input id="code" maxlength="5" placeholder="Room code" aria-label="Room code" autocapitalize="characters"><button id="join">Join</button></div>
+</div>
+<div id="lobby" hidden>
+<p>Room code</p><h1 id="room"></h1><p id="who"></p>
+<div class="row"><button id="startBtn" class="go">Start match</button><button id="leave">Leave</button></div>
+</div>
+<p><b>Phone:</b> left side moves, right side looks, FIRE shoots.<br><b>PC:</b> WASD, mouse to look and shoot, R reload, Q swap, H heal, E take gun, Esc frees the mouse.</p>
+</div></div>
+<script src="three.min.js"></script>
+<script src="peerjs.min.js"></script>
+<script src="game.js"></script>
+</html>
