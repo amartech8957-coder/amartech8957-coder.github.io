@@ -1,4 +1,4 @@
-const C='blz-v14',F=['./','index.html','game.js','profile.js','cloud.js','layout.js','india.js','three.min.js','peerjs.min.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const C='blz-v15',F=['./','index.html','game.js','profile.js','cloud.js','layout.js','india.js','three.min.js','peerjs.min.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 // network first, so updates arrive; cache when offline
