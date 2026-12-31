@@ -8,7 +8,7 @@ function clean(d){d=d&&typeof d==='object'?d:{};
   bio:String(d.bio||'').slice(0,60),photo:/^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,60000}$/.test(d.photo)?d.photo:'',
   history:(Array.isArray(d.history)?d.history:[]).slice(0,20).map(h=>({t:int(h&&h.t,4e12),rank:int(h&&h.rank,99),kills:int(h&&h.kills,99),won:!!(h&&h.won),mode:h&&h.mode==='online'?'online':'bots'}))}}
 let profile;try{profile=clean(JSON.parse(localStorage.getItem(PKEY)))}catch(e){profile=clean()}
-function saveProfile(){try{localStorage.setItem(PKEY,JSON.stringify(profile))}catch(e){}}
+function saveProfile(){try{localStorage.setItem(PKEY,JSON.stringify(profile))}catch(e){}if(typeof cloudSync==='function')cloudSync()}
 saveProfile();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 const level=()=>Math.floor(Math.sqrt(profile.xp/100))+1;

@@ -55,6 +55,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14201a;color:var(--fg
 .pid{display:flex;gap:10px;margin:10px 0}.pid>div{flex:1;min-width:0}.pic img{width:64px;height:64px;border-radius:10px;border:2px solid var(--accent);display:block;cursor:pointer}
 #pBio{margin-bottom:10px}small{color:var(--dim)}
 #pStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px}#pStats div{background:#0005;border-radius:8px;padding:8px;text-align:center}#pStats b{display:block;font-size:20px}#pStats span{font-size:12px;color:var(--dim)}
+#cBoard{max-height:170px;overflow:auto;font-size:13px}#cBoard div{padding:5px 0;border-bottom:1px solid #fff2}#cBoard .win{color:var(--accent);font-weight:700}
 #pHistory{max-height:150px;overflow:auto;font-size:13px}#pHistory div{padding:6px 0;border-bottom:1px solid #fff2}#pHistory .win{color:var(--accent);font-weight:700}
 @media (orientation:landscape){#extra{left:calc(50% + 114px);transform:none;bottom:calc(8px + var(--sb));flex-direction:column-reverse}}
 #rotate{display:none}
@@ -126,7 +127,10 @@ p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 <div class="pid"><label class="pic"><img id="pPic" alt="Profile picture"><input type="file" id="pFile" accept="image/*" hidden></label><div><input id="pName" maxlength="12" placeholder="Your name" aria-label="Name"><small id="pId"></small></div></div>
 <input id="pBio" maxlength="60" placeholder="Your status line" aria-label="Status line">
 <b id="pLevel"></b><div class="bar"><i id="pXp"></i></div><small id="pXpText"></small></div>
-<div class="pcard"><div id="pStats"></div><h3>Match history</h3><div id="pHistory"></div>
+<div class="pcard"><div id="pStats"></div><h3>Online account</h3><p id="cNote">Sign in to keep your profile on any phone.</p>
+<div class="row"><button id="cLogin" class="go">Sign in with Google</button><button id="cLogout" hidden>Sign out</button></div>
+<h3>Leaderboard</h3><p>Signed-in players' game names and stats are visible to everyone.</p><div id="cBoard">Loading…</div>
+<h3>Match history</h3><div id="pHistory"></div>
 <h3>Backup</h3><p>Your profile is saved only on this device. Copy the code to move it to another phone.</p>
 <input id="pCode" placeholder="Backup code" aria-label="Backup code"><div class="row"><button id="pExport">Copy code</button><button id="pImport">Restore</button></div><p id="pNote"></p></div>
 </div></div></div>
@@ -141,4 +145,5 @@ p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 <script src="india.js"></script>
 <script src="game.js"></script>
 <script src="profile.js"></script>
+<script src="cloud.js"></script>
 </html>
