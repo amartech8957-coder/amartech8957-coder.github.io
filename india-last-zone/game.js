@@ -111,7 +111,7 @@ function walk(e,dx,dy,dt,boost=1){const len=Math.hypot(dx,dy);if(len<.05)return;
  const s=(e.bot?150:185)*(e.heal?.45:1)*(swimming(e)?.6:1)*boost*dt*len,a=Math.atan2(dy,dx);
  for(const t of SLIDE){const step=s*Math.max(.35,Math.cos(t)),nx=e.x+Math.cos(a+t)*step,ny=e.y+Math.sin(a+t)*step;
   if(!blocked(nx,ny,R)){e.x=nx;e.y=ny;return}}}
-function hurt(e,n,by){if(e.dead)return;e.hp-=n;if(e.hp>0)return;e.hp=0;e.dead=true;
+function hurt(e,n,by){if(e.dead)return;e.hp-=n;if(e.hp>0)return;e.hp=0;e.dead=true;e.rank=ents.filter(o=>!o.dead).length+1;
  const w=e.guns[e.cur];if(w.k!=='pistol')drop(e.x,e.y,{t:'gun',g:w.k});drop(e.x+20,e.y,{t:'ammo'});if(Math.random()<.5)drop(e.x-20,e.y,{t:'med'});
  if(by)by.kills++}
 function sight(a,b){const n=Math.ceil(dist(a,b)/24);for(let i=1;i<n;i++)if(solid(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,2))return false;return true}
@@ -470,7 +470,7 @@ const PREFIX='india-lastzone-v8-';
 const myName=()=>($('name').value.trim()||'Player').slice(0,12);
 const status=t=>$('result').textContent=t;
 function disconnect(){stopVoice();roster=[];$('chatlog').textContent='';$('social').hidden=true;$('chat').hidden=true;const p=peer;peer=null;hostConn=null;guests=[];if(p)p.destroy()}
-function showHome(msg){disconnect();state='menu';role='solo';document.exitPointerLock&&document.exitPointerLock();
+function showHome(msg){if(state==='play'&&me()&&me().dead)record(false);disconnect();state='menu';role='solo';document.exitPointerLock&&document.exitPointerLock();
  $('menu').hidden=false;$('home').hidden=false;$('lobby').hidden=true;$('play').hidden=true;$('create').disabled=$('join').disabled=false;if(msg)status(msg)}
 function showLobby(code,players,isHost){state='lobby';$('menu').hidden=false;$('home').hidden=true;$('lobby').hidden=false;$('play').hidden=true;
  $('room').textContent=code;const line=t=>players.filter(p=>p.team===t).map(p=>p.name).join(', ')||'empty';
@@ -544,17 +544,20 @@ function joinRoom(){const code=$('code').value.trim().toUpperCase();if(code.leng
    else if(d.t==='start'){({walls,floors,props,bushes,loot,ents,zone}=d);shots=[];myId=d.you;begin()}
    else if(d.t==='snap'&&state!=='lobby'){d.e.forEach((o,i)=>Object.assign(ents[i],o));shots=d.s;zone=d.z;if(d.l)loot=d.l}
    else if(d.t==='over')finish(d.winner)})})}
-const pub=e=>({x:e.x,y:e.y,a:e.a,hp:e.hp,guns:e.guns,cur:e.cur,res:e.res,med:e.med,rel:e.rel,heal:e.heal,flash:e.flash,dead:e.dead,kills:e.kills,bot:e.bot,name:e.name,look:e.look,st:e.st,h:e.h,team:e.team});
+const pub=e=>({x:e.x,y:e.y,a:e.a,hp:e.hp,guns:e.guns,cur:e.cur,res:e.res,med:e.med,rel:e.rel,heal:e.heal,flash:e.flash,dead:e.dead,kills:e.kills,bot:e.bot,name:e.name,look:e.look,st:e.st,h:e.h,team:e.team,rank:e.rank});
 function broadcast(){const s=shots.map(({x,y,vx,vy})=>({x,y,vx,vy})),m={t:'snap',e:ents.map(pub),s,z:zone};
  if(sentLoot!==lootVer){m.l=loot;sentLoot=lootVer}
  for(const g of guests)if(g.conn.open)g.conn.send(m)}
 function startMatch(){
  const names=role==='host'?lobbyList().map(p=>p.name):[myName()];buildMatch(names,[opt.look,...guests.map(g=>g.look)]);ents[0].team=role==='host'?myTeam:'A';guests.forEach((g,i)=>ents[i+1].team=g.team);deploy(role==='host'?20:12);myId=0;sentLoot=lootVer;
  guests.forEach((g,i)=>{g.id=i+1;g.conn.send({t:'start',you:g.id,walls,floors,props,bushes,loot,zone,ents:ents.map(pub)})});begin()}
-function begin(){state='play';yaw=zone.pl?Math.atan2(zone.pl.by-zone.pl.ay,zone.pl.bx-zone.pl.ax):0;resize();buildScene();$('menu').hidden=true;$('play').hidden=false;resetControls();$('settings').hidden=true}
+function begin(){recorded=false;state='play';yaw=zone.pl?Math.atan2(zone.pl.by-zone.pl.ay,zone.pl.bx-zone.pl.ax):0;resize();buildScene();$('menu').hidden=true;$('play').hidden=false;resetControls();$('settings').hidden=true}
+let recorded=true;
+function record(won){if(recorded||typeof recordMatch!=='function')return 0;recorded=true;const e=me();
+ return recordMatch({rank:won?1:e.rank||ents.filter(o=>!o.dead).length||1,kills:e.kills,won,online:role!=='solo'})}
 function finish(winner){state='over';document.exitPointerLock&&document.exitPointerLock();
- const e=me(),won=winner>=0&&ally(ents[winner],e);$('menu').hidden=false;$('play').hidden=true;
- status((won?'Winner! Your squad is the last one standing.':(winner<0?'Nobody':ents[winner].bot?ents[winner].name:'Squad '+ents[winner].team)+' won the match.')+' Your kills: '+e.kills+'.');
+ const e=me(),won=winner>=0&&ally(ents[winner],e);const gained=record(won);$('menu').hidden=false;$('play').hidden=true;
+ status((won?'Winner! Your squad is the last one standing.':(winner<0?'Nobody':ents[winner].bot?ents[winner].name:'Squad '+ents[winner].team)+' won the match.')+' Your kills: '+e.kills+'.'+(gained?' +'+gained+' XP.':''));
  if(role==='host'){$('home').hidden=true;$('lobby').hidden=false;state='lobby';refreshLobby()}
  else if(role==='guest'){$('home').hidden=true;$('lobby').hidden=false;$('startBtn').hidden=true}
  else{$('home').hidden=false;$('lobby').hidden=true}}

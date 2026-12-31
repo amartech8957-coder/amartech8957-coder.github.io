@@ -47,6 +47,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14201a;color:var(--fg
 #chatform{display:flex;gap:4px}#chatform button{padding:8px}
 #toast{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));top:calc(148px + env(safe-area-inset-top,0px));max-width:70vw;pointer-events:none;font-weight:700;font-size:14px;text-shadow:0 1px 3px #000;z-index:5;overflow-wrap:anywhere}
 #who{white-space:pre-line}
+#profile{position:fixed;inset:0;z-index:10;overflow:auto;background:#0b130ff7;touch-action:pan-y;padding:10px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
+.pbox{max-width:860px;margin:auto}.phead{display:flex;justify-content:space-between;align-items:center;font-size:22px;color:var(--accent);margin-bottom:8px}
+.pgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.pcard{background:var(--panel);border-radius:12px;padding:12px;min-width:0}.pcard h3{margin:14px 0 6px;font-size:16px}
+#pHero{width:100%;aspect-ratio:2;border-radius:8px;display:block}
+.pid{display:flex;gap:10px;margin:10px 0}.pid>div{flex:1;min-width:0}.pic img{width:64px;height:64px;border-radius:10px;border:2px solid var(--accent);display:block;cursor:pointer}
+#pBio{margin-bottom:10px}small{color:var(--dim)}
+#pStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px}#pStats div{background:#0005;border-radius:8px;padding:8px;text-align:center}#pStats b{display:block;font-size:20px}#pStats span{font-size:12px;color:var(--dim)}
+#pHistory{max-height:150px;overflow:auto;font-size:13px}#pHistory div{padding:6px 0;border-bottom:1px solid #fff2}#pHistory .win{color:var(--accent);font-weight:700}
 @media (orientation:landscape){#extra{left:calc(50% + 114px);transform:none;bottom:calc(8px + var(--sb));flex-direction:column-reverse}}
 #rotate{display:none}
 /* iPhones cannot lock the screen, so ask the player to turn the phone */
@@ -90,6 +99,7 @@ p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 <div id="home">
 <div class="row"><button id="install">⬇ Download / Install game</button></div>
 <p id="howto" hidden></p>
+<div class="row"><button id="profileBtn">👤 Profile</button></div>
 <input id="name" maxlength="12" placeholder="Your name" aria-label="Your name">
 <img id="preview" alt="Your character" style="width:100%;border-radius:8px;margin-top:6px;aspect-ratio:2">
 <div class="row" data-k="look"><button data-v="soldier">Soldier</button><button data-v="hero">My Hero</button></div>
@@ -109,6 +119,17 @@ p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 <p>Each match: wait in the lobby, fly over India, press JUMP, parachute down, loot and fight.</p>
 <p><b>Phone:</b> joystick moves, swipe the right side to aim, drag FIRE to shoot and aim together. RUN, AIM (zoom), tap a gun to switch, ⚙ for aim speed.<br><b>PC:</b> WASD, Shift run, mouse to aim and shoot, right-click zoom, 1/2 or Q switch gun, R reload, H heal, E take gun, F jump, M map, Esc frees the mouse.</p>
 </div></div>
+<div id="profile" hidden><div class="pbox">
+<div class="phead"><b>PROFILE</b><button id="pClose" aria-label="Close profile">✕</button></div>
+<div class="pgrid">
+<div class="pcard"><img id="pHero" alt="Your character">
+<div class="pid"><label class="pic"><img id="pPic" alt="Profile picture"><input type="file" id="pFile" accept="image/*" hidden></label><div><input id="pName" maxlength="12" placeholder="Your name" aria-label="Name"><small id="pId"></small></div></div>
+<input id="pBio" maxlength="60" placeholder="Your status line" aria-label="Status line">
+<b id="pLevel"></b><div class="bar"><i id="pXp"></i></div><small id="pXpText"></small></div>
+<div class="pcard"><div id="pStats"></div><h3>Match history</h3><div id="pHistory"></div>
+<h3>Backup</h3><p>Your profile is saved only on this device. Copy the code to move it to another phone.</p>
+<input id="pCode" placeholder="Backup code" aria-label="Backup code"><div class="row"><button id="pExport">Copy code</button><button id="pImport">Restore</button></div><p id="pNote"></p></div>
+</div></div></div>
 <div id="rotate">Turn your phone sideways to play ↻</div>
 <div id="social" hidden><button id="bChat" aria-label="Squad chat">💬</button><button id="bMic" aria-label="Microphone">🎤</button><button id="bSpk" aria-label="Squad sound">🔊</button></div>
 <div id="toast"></div>
@@ -119,4 +140,5 @@ p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 <script src="peerjs.min.js"></script>
 <script src="india.js"></script>
 <script src="game.js"></script>
+<script src="profile.js"></script>
 </html>
