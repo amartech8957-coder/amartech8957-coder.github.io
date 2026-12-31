@@ -47,6 +47,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14201a;color:var(--fg
 #chatform{display:flex;gap:4px}#chatform button{padding:8px}
 #toast{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));top:calc(148px + env(safe-area-inset-top,0px));max-width:70vw;pointer-events:none;font-weight:700;font-size:14px;text-shadow:0 1px 3px #000;z-index:5;overflow-wrap:anywhere}
 #who{white-space:pre-line}
+@media (orientation:landscape){#extra{left:calc(50% + 114px);transform:none;bottom:calc(8px + var(--sb));flex-direction:column-reverse}}
 #rotate{display:none}
 /* iPhones cannot lock the screen, so ask the player to turn the phone */
 @media (orientation:portrait) and (pointer:coarse){#play:not([hidden]) ~ #rotate{display:flex;position:fixed;inset:0;z-index:20;background:#14201af5;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:22px;font-weight:700}}

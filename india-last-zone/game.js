@@ -30,8 +30,10 @@ function solid(x,y,r){const c=cells[(y/CS|0)*CN+(x/CS|0)];if(!c)return false;
 // waiting lobby: a deck in the Arabian Sea, walkable only before the plane leaves
 const ARENA={x:1100,y:7000,r:380},PLANE_H=900;
 const inArena=(x,y,r)=>zone!==null&&zone.ph==='wait'&&Math.hypot(x-ARENA.x,y-ARENA.y)<ARENA.r-r;
-const blocked=(x,y,r)=>inArena(x,y,r)?false:!onLand(x,y)||solid(x,y,r);
-function spot(r){let x,y,i=0;do{x=rnd(80,W-80);y=rnd(80,W-80)}while(blocked(x,y,r)&&++i<300);return{x,y}}
+// water is open for swimming; only walls, trees, rocks and the edge of the world stop you
+const blocked=(x,y,r)=>zone!==null&&zone.ph==='wait'?!inArena(x,y,r):x<r||y<r||x>W-r||y>W-r||solid(x,y,r);
+const swimming=e=>e.st==='ground'&&zone.ph!=='wait'&&!onLand(e.x,e.y);
+function spot(r){let x,y,i=0;do{x=rnd(80,W-80);y=rnd(80,W-80)}while((!onLand(x,y)||solid(x,y,r))&&++i<300);return{x,y}}
 const drop=(x,y,o)=>{if(blocked(x,y,8)){const q={x,y};unstick(q);x=q.x;y=q.y}loot.push({i:nextId++,x,y,...o});lootVer++};
 const gunItem=()=>{const r=Math.random();return{t:'gun',g:r<.45?'rifle':r<.7?'shotgun':r<.85?'sniper':'pistol'}};
 function house(x,y,w,h){const t=14,d=80,hw=(w-d)/2,hh=(h-d)/2;floors.push({x,y,w,h});
@@ -46,9 +48,10 @@ const fighter=(p,bot,name,look)=>({team:'',st:'ground',h:0,drop:0,look,x:p.x,y:p
 function buildMatch(names,looks=[]){
  walls=[];floors=[];props=[];bushes=[];loot=[];shots=[];ents=[];nextId=1;cells=[];
  const tryHouse=(x,y)=>{const w=rnd(210,300),h=rnd(190,270);
-  if([[0,0],[w,0],[0,h],[w,h]].every(([a,b])=>onLand(x+a,y+b))&&!floors.some(f=>x<f.x+f.w+60&&f.x<x+w+60&&y<f.y+f.h+60&&f.y<y+h+60))house(x,y,w,h)};
+  let dry=true;for(let a=-40;a<=w+60&&dry;a+=LC)for(let b=-40;b<=h+60&&dry;b+=LC)dry=onLand(x+a,y+b);
+  if(dry&&!floors.some(f=>x<f.x+f.w+60&&f.x<x+w+60&&y<f.y+f.h+60&&f.y<y+h+60))house(x,y,w,h)};
  for(const[,cx,cy]of CITIES)for(let i=0;i<10;i++)tryHouse(cx+rnd(-450,250),cy+rnd(-450,250));
- for(let i=0;i<450;i++)tryHouse(rnd(0,W),rnd(0,W));
+ for(let i=0;i<1100;i++)tryHouse(rnd(0,W),rnd(0,W));
  const clear=r=>{let p,n=0;do{p=spot(50)}while(floors.some(f=>p.x>f.x-r&&p.x<f.x+f.w+r&&p.y>f.y-r&&p.y<f.y+f.h+r)&&++n<20);return p};
  const G=R*2+10,fits=p=>onLand(p.x,p.y)&&[0,1,2,3,4,5,6,7].every(k=>onLand(p.x+Math.cos(k*TAU/8)*(p.r+G),p.y+Math.sin(k*TAU/8)*(p.r+G)))&&
   !walls.some(w=>Math.hypot(p.x-Math.max(w.x,Math.min(p.x,w.x+w.w)),p.y-Math.max(w.y,Math.min(p.y,w.y+w.h)))<p.r+G)&&!props.some(q=>dist(p,q)<p.r+q.r+G);
@@ -64,7 +67,7 @@ function nextZone(){zone.nr=zone.r*.6;let x,y,n=0;do{const a=rnd(0,TAU),d=rnd(0,
 
 /* ---------- simulation ---------- */
 function reload(e){const w=e.guns[e.cur];if(!e.rel&&w.ammo<GUNS[w.k].mag&&(e.bot||e.res>0)){e.rel=GUNS[w.k].rel;e.heal=0}}
-function heal(e){if(!e.heal&&e.med>0&&e.hp<100){e.heal=2.2;e.rel=0}}
+function heal(e){if(!swimming(e)&&!e.heal&&e.med>0&&e.hp<100){e.heal=2.2;e.rel=0}}
 function swap(e){if(e.guns.length>1){e.cur^=1;e.rel=0;e.cool=.25}}
 const gunNear=e=>loot.find(l=>l.t==='gun'&&dist(e,l)<R+20&&!e.guns.some(w=>w.k===l.g));
 function take(e){const l=gunNear(e);if(!l)return;const old=e.guns[e.cur].k;e.guns[e.cur]=weapon(l.g);l.g=old;e.rel=0;lootVer++}
@@ -95,7 +98,7 @@ function airStep(e,dt){const p=zone.pl;
  if(e.h<=0){e.h=0;e.st='ground';land_(e)}}
 // came down on water or a roof wall: move to the nearest free ground
 function land_(e){if(!blocked(e.x,e.y,R))return;for(let d=20;d<=W;d+=20)for(let k=0;k<24;k++){const x=e.x+Math.cos(k*TAU/24)*d,y=e.y+Math.sin(k*TAU/24)*d;if(!blocked(x,y,R)){e.x=x;e.y=y;return}}}
-function fire(e){const w=e.guns[e.cur],G=GUNS[w.k];if(e.st!=='ground'||zone.ph==='wait'||e.cool>0||e.rel)return;if(!w.ammo){reload(e);return}
+function fire(e){const w=e.guns[e.cur],G=GUNS[w.k];if(e.st!=='ground'||zone.ph==='wait'||swimming(e)||e.cool>0||e.rel)return;if(!w.ammo){reload(e);return}
  w.ammo--;e.cool=G.gap*(e.bot?1.6:1);e.heal=0;e.flash=.08;const D=DIFF[opt.diff];
  for(let i=0;i<G.pel;i++){const a=e.a+rnd(-G.spr,G.spr)+(e.bot?rnd(-D.spr,D.spr):0);
   shots.push({x:e.x,y:e.y,vx:Math.cos(a)*G.spd,vy:Math.sin(a)*G.spd,life:G.range/G.spd,dmg:G.dmg*(e.bot?D.dmg:1),by:e})}
@@ -105,7 +108,7 @@ const SLIDE=[0,.4,-.4,.8,-.8,1.2,-1.2,1.5,-1.5];
 function unstick(e){for(let d=4;d<=200;d+=4)for(let k=0;k<16;k++){const x=e.x+Math.cos(k*TAU/16)*d,y=e.y+Math.sin(k*TAU/16)*d;if(!blocked(x,y,R)){e.x=x;e.y=y;return}}}
 function walk(e,dx,dy,dt,boost=1){const len=Math.hypot(dx,dy);if(len<.05)return;
  if(blocked(e.x,e.y,R))unstick(e);
- const s=(e.bot?150:185)*(e.heal?.45:1)*boost*dt*len,a=Math.atan2(dy,dx);
+ const s=(e.bot?150:185)*(e.heal?.45:1)*(swimming(e)?.6:1)*boost*dt*len,a=Math.atan2(dy,dx);
  for(const t of SLIDE){const step=s*Math.max(.35,Math.cos(t)),nx=e.x+Math.cos(a+t)*step,ny=e.y+Math.sin(a+t)*step;
   if(!blocked(nx,ny,R)){e.x=nx;e.y=ny;return}}}
 function hurt(e,n,by){if(e.dead)return;e.hp-=n;if(e.hp>0)return;e.hp=0;e.dead=true;
@@ -120,7 +123,7 @@ function bot(e,dt){const D=DIFF[opt.diff];
   if(Math.random()<.2)e.side*=-1;
   if(Math.hypot(e.x-zone.nx,e.y-zone.ny)>zone.nr*.85){e.tx=zone.nx+rnd(-80,80);e.ty=zone.ny+rnd(-80,80)}
   else if(!best){let item=null,id=350;for(const l of loot){const d=dist(e,l);if(d<id&&(l.t!=='gun'||e.guns[0].k==='pistol'&&l.g!=='pistol')){item=l;id=d}}
-   if(item){e.tx=item.x;e.ty=item.y}else if(Math.hypot(e.x-e.tx,e.y-e.ty)<40||e.stuck>.5){const a=rnd(0,TAU);e.tx=e.x+Math.cos(a)*300;e.ty=e.y+Math.sin(a)*300;e.stuck=0}}}
+   if(item){e.tx=item.x;e.ty=item.y}else if(Math.hypot(e.x-e.tx,e.y-e.ty)<40||e.stuck>.5){const a=rnd(0,TAU);e.tx=e.x+Math.cos(a)*300;e.ty=e.y+Math.sin(a)*300;if(!onLand(e.tx,e.ty)){e.tx=zone.nx;e.ty=zone.ny}e.stuck=0}}}
  const t=e.see&&!e.see.dead?e.see:null,ox=e.x,oy=e.y;let a;
  if(t){e.seeT+=dt;e.a=Math.atan2(t.y-e.y,t.x-e.x);const d=dist(e,t),G=GUNS[e.guns[0].k];
   if(e.seeT>D.react&&d<G.range)fire(e);
@@ -148,6 +151,7 @@ function simulate(dt){
   if(e.st!=='ground'){airStep(e,dt);continue}
   if(e.rel&&(e.rel-=dt)<=0){e.rel=0;const w=e.guns[e.cur],need=GUNS[w.k].mag-w.ammo,n=e.bot?need:Math.min(need,e.res);w.ammo+=n;if(!e.bot)e.res-=n}
   if(e.heal&&(e.heal-=dt)<=0){e.heal=0;e.med--;e.hp=Math.min(100,e.hp+60)}
+  if(swimming(e))e.heal=e.rel=0;
   e.bot?bot(e,dt):human(e,dt);
   if(zone.ph!=='air'&&Math.hypot(e.x-zone.x,e.y-zone.y)>zone.r)hurt(e,zone.dps*dt);
   if(e.dead)continue;
@@ -317,9 +321,11 @@ function buildScene(){
   g.add(new T.Mesh(b.torso,vmat),legL,legR,gun,flash);world.add(g);
   const chute=makeChute(i===myId?0xff9933:0xf2f2f2);chute.visible=false;g.add(chute);
   if(i!==myId&&ally(e,me()))g.add(nameTag(e.name));
-  return{g,legL,legR,gun,flash,chute,x:e.x,y:e.y,h:e.h,step:0}});
+  const ripple=new T.Mesh(rippleGeo,rippleMat);ripple.rotation.x=-Math.PI/2;ripple.visible=false;world.add(ripple);
+  return{g,legL,legR,gun,flash,chute,ripple,x:e.x,y:e.y,h:e.h,step:0}});
  buildLobby();plane=makePlane();world.add(plane)}
 let plane,haze='';
+const rippleGeo=new T.RingGeometry(14,19,20),rippleMat=new T.MeshBasicMaterial({color:0xd8f0ff,transparent:true,opacity:.75,side:T.DoubleSide});
 function nameTag(t){const c=document.createElement('canvas');c.width=256;c.height=64;const d=c.getContext('2d');d.font='700 36px system-ui';d.textAlign='center';d.textBaseline='middle';d.lineWidth=6;d.strokeStyle='#000';d.strokeText(t,128,32);d.fillStyle='#62ff7a';d.fillText(t,128,32);
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const o=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false}));o.scale.set(56,14,1);o.position.y=68;return o}
 function makeChute(c){const g=new T.Group(),top=new T.Mesh(new T.SphereGeometry(34,16,6,0,TAU,0,Math.PI*.36),new T.MeshLambertMaterial({color:c,side:T.DoubleSide}));
@@ -350,9 +356,10 @@ function syncScene(dt,time){
   if(Math.hypot(e.x-p.x,e.y-p.y)>200){p.x=e.x;p.y=e.y}else{p.x+=(e.x-p.x)*k;p.y+=(e.y-p.y)*k}
   const moving=Math.hypot(p.x-ox,p.y-oy)>.4;p.step+=moving?dt*12:0;
   p.h=Math.abs(e.h-p.h)>200?e.h:p.h+(e.h-p.h)*k;p.chute.visible=e.st==='chute';
-  p.g.visible=!e.dead&&e.st!=='plane'&&(e===view||e.st!=='ground'||!hidden(e,view));p.g.position.set(p.x,p.h,p.y);p.g.rotation.y=-(i===myId&&!e.dead?yaw:e.a);
+  p.g.visible=!e.dead&&e.st!=='plane'&&(e===view||e.st!=='ground'||!hidden(e,view));const wet=!e.dead&&swimming(e);p.g.position.set(p.x,wet?-32+Math.sin(time*4+i)*1.8:p.h,p.y);
+  p.ripple.visible=wet&&p.g.visible;p.ripple.position.set(p.x,-4,p.y);p.ripple.scale.setScalar(1+((time*.8+i)%1)*.8);p.g.rotation.y=-(i===myId&&!e.dead?yaw:e.a);
   p.legL.rotation.z=moving?Math.sin(p.step)*.65:0;p.legR.rotation.z=-p.legL.rotation.z;
-  const k2=e.guns[e.cur].k;p.gun.geometry=gunShape(k2);p.flash.visible=e.flash>0;p.flash.position.set(13+{pistol:19,rifle:42,shotgun:40,sniper:52}[k2],29,6);
+  const k2=e.guns[e.cur].k;p.gun.geometry=gunShape(k2);p.gun.visible=!wet;p.flash.visible=e.flash>0;p.flash.position.set(13+{pistol:19,rifle:42,shotgun:40,sniper:52}[k2],29,6);
   if(e!==view&&Math.hypot(p.x-view.x,p.y-view.y)>camera.far)p.g.visible=false});
  while(shotPool.length<shots.length){const s=mesh(geo.box,M.ammo,18,2,2);shotPool.push(s);world.add(s)}
  shotPool.forEach((m,i)=>{const s=shots[i];m.visible=!!s;if(s){if(role==='guest'){s.x+=s.vx*dt;s.y+=s.vy*dt}m.position.set(s.x,28,s.y);m.rotation.y=-Math.atan2(s.vy,s.vx)}});
@@ -378,9 +385,9 @@ function hud(){const e=me(),w=e.guns[e.cur];
  $('alive').textContent=ents.filter(o=>!o.dead).length+' alive';$('kills').textContent='Kills: '+e.kills;
  $('hp').style.width=e.hp+'%';$('hp').style.background=e.hp<35?'#ff5a4f':'#62d27a';
  $('zoneT').textContent=zone.ph==='wait'?'Waiting lobby':zone.ph==='air'?'Drop into India':Math.hypot(e.x-zone.x,e.y-zone.y)>zone.r?'Outside the circle!':zone.wait>0&&zone.r>90?'Circle closes in '+Math.ceil(zone.wait)+'s':'Circle closing';
- $('msg').textContent=e.dead?'You are out. Watching '+viewer().name:zone.ph==='wait'?'Plane leaves in '+Math.ceil(zone.t)+'s':e.st==='plane'?(onLand(e.x,e.y)?'Press JUMP to drop':'Wait until you are over land'):e.st==='chute'?'Steer with the joystick · height '+Math.ceil(e.h/10)+' m':'';
+ $('msg').textContent=e.dead?'You are out. Watching '+viewer().name:swimming(e)?'Swimming · reach land to shoot':zone.ph==='wait'?'Plane leaves in '+Math.ceil(zone.t)+'s':e.st==='plane'?(onLand(e.x,e.y)?'Press JUMP to drop':'Wait until you are over land'):e.st==='chute'?'Steer with the joystick · height '+Math.ceil(e.h/10)+' m':'';
  $('bJump').hidden=e.dead||!(e.st==='plane'&&onLand(e.x,e.y));
- const fighting=e.st==='ground'&&zone.ph!=='wait';for(const id of['fire','bAim','bReload','slots','extra','cross'])$(id).style.visibility=fighting&&!e.dead?'':'hidden';
+ const fighting=e.st==='ground'&&zone.ph!=='wait'&&!swimming(e);for(const id of['fire','bAim','bReload','slots','extra','cross'])$(id).style.visibility=fighting&&!e.dead?'':'hidden';
  $('bRun').style.visibility=e.st==='ground'?'':'hidden';
  $('weapon').textContent=e.heal?'Healing…':e.rel?'Reloading…':'';
  [0,1].forEach(i=>{const g=e.guns[i],el=$('slot'+i);el.classList.toggle('on',i===e.cur);el.disabled=!g;
@@ -459,7 +466,7 @@ function myInput(){const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-stick.y,side=(keys.Ke
 
 /* ---------- online: the room creator's device is the server ---------- */
 let peer=null,hostConn=null,guests=[],netT=0,sentLoot=-1;
-const PREFIX='india-lastzone-v7-';
+const PREFIX='india-lastzone-v8-';
 const myName=()=>($('name').value.trim()||'Player').slice(0,12);
 const status=t=>$('result').textContent=t;
 function disconnect(){stopVoice();roster=[];$('chatlog').textContent='';$('social').hidden=true;$('chat').hidden=true;const p=peer;peer=null;hostConn=null;guests=[];if(p)p.destroy()}
