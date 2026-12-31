@@ -414,7 +414,7 @@ function turn(px){yaw=(yaw+px*.0045*opt.sens/100*(aiming?.5:1))%TAU}
 function knob(x,y){$('stick').firstElementChild.style.transform=`translate(${x*42}px,${y*42}px)`}
 function moveStick(e){let x=(e.clientX-stick.ox)/55,y=(e.clientY-stick.oy)/55;const l=Math.hypot(x,y);
  if(l>1){x/=l;y/=l}const dead=l<.12;stick.x=dead?0:x;stick.y=dead?0:y;knob(x,y)}
-function dropStick(){stick.id=null;stick.x=stick.y=0;const el=$('stick');el.style.left=el.style.top='';knob(0,0)}
+function dropStick(){stick.id=null;stick.x=stick.y=0;const el=$('stick');el.style.left=el.style.top='';if(typeof place==='function')place('stick');knob(0,0)}
 function setRun(v){running=v;$('bRun').classList.toggle('on',v)}
 function setAim(v){aiming=v;$('bAim').classList.toggle('on',v)}
 function resetControls(){for(const k in keys)keys[k]=false;mouseFire=false;look.id=fireDrag.id=null;dropStick();setRun(false);setAim(false)}
@@ -597,7 +597,7 @@ function tick(t){const dt=Math.min(.05,(t-last)/1000);last=t;
  if(state==='play'){
   const inp=myInput();
   if(role==='guest'){netT+=dt;if(netT>.033&&hostConn&&hostConn.open){netT=0;hostConn.send({t:'in',...inp})}}
-  else{me().input=inp;simulate(dt);if(role==='host'&&(netT+=dt)>.066){netT=0;broadcast()}checkEnd()}
+  else if(!(role==='solo'&&typeof editing!=='undefined'&&editing)){me().input=inp;simulate(dt);if(role==='host'&&(netT+=dt)>.066){netT=0;broadcast()}checkEnd()}
  }
  if(state==='play'){syncScene(dt,t/1000);if((hudT-=dt)<=0){hud();hudT=.1}renderer.render(scene,camera)}
  requestAnimationFrame(tick)}

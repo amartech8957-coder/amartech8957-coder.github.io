@@ -47,6 +47,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14201a;color:var(--fg
 #chatform{display:flex;gap:4px}#chatform button{padding:8px}
 #toast{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));top:calc(148px + env(safe-area-inset-top,0px));max-width:70vw;pointer-events:none;font-weight:700;font-size:14px;text-shadow:0 1px 3px #000;z-index:5;overflow-wrap:anywhere}
 #who{white-space:pre-line}
+.ctl,#stick,#slots,#extra,#bJump{opacity:var(--op,1)}
+#layoutBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(6px + env(safe-area-inset-top,0px));z-index:15;display:flex;gap:6px;align-items:center;background:var(--panel);border-radius:10px;padding:6px 10px;font-size:13px;white-space:nowrap;touch-action:auto}
+#layoutBar button{padding:7px 11px}#layoutBar label{display:flex;flex-direction:column;font-size:11px}#layoutBar input{width:90px;padding:0}
+body.editing #play{position:fixed;inset:0;background:#0b130fdd;z-index:12}
+body.editing .hud,body.editing #map,body.editing #bSet,body.editing #social,body.editing #toast,body.editing #chat{display:none!important}
+body.editing .ctl,body.editing #stick,body.editing #slots,body.editing #extra,body.editing #bJump{visibility:visible!important;outline:1px dashed #fff8;cursor:move;touch-action:none}
+body.editing #bJump,body.editing #bTake{display:block!important}
+body.editing .picked{outline:3px solid var(--accent)!important}
 #profile{position:fixed;inset:0;z-index:10;overflow:auto;background:#0b130ff7;touch-action:pan-y;padding:10px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
 .pbox{max-width:860px;margin:auto}.phead{display:flex;justify-content:space-between;align-items:center;font-size:22px;color:var(--accent);margin-bottom:8px}
 .pgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
@@ -92,6 +100,7 @@ p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 <label>Aim speed<input type="range" id="sens" min="30" max="250"></label>
 <label>Button size<input type="range" id="size" min="75" max="125"></label>
 <label><input type="checkbox" id="assist"> Aim help</label>
+<div class="row"><button id="customGame">Move buttons</button></div>
 <p>Tap ⚙ again to close.</p></div>
 </div>
 <div id="menu"><div class="card">
@@ -101,6 +110,7 @@ p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 <div class="row"><button id="install">⬇ Download / Install game</button></div>
 <p id="howto" hidden></p>
 <div class="row"><button id="profileBtn">👤 Profile</button></div>
+<div class="row"><button id="customBtn">🎮 Customize controls</button></div>
 <input id="name" maxlength="12" placeholder="Your name" aria-label="Your name">
 <img id="preview" alt="Your character" style="width:100%;border-radius:8px;margin-top:6px;aspect-ratio:2">
 <div class="row" data-k="look"><button data-v="soldier">Soldier</button><button data-v="hero">My Hero</button></div>
@@ -134,6 +144,8 @@ p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 <h3>Backup</h3><p>Your profile is saved only on this device. Copy the code to move it to another phone.</p>
 <input id="pCode" placeholder="Backup code" aria-label="Backup code"><div class="row"><button id="pExport">Copy code</button><button id="pImport">Restore</button></div><p id="pNote"></p></div>
 </div></div></div>
+<div id="layoutBar" hidden><span id="lName">Drag a button</span><button id="lSmall" aria-label="Smaller">−</button><button id="lBig" aria-label="Bigger">+</button>
+<label>See-through<input type="range" id="lOp" min="25" max="100"></label><button id="lReset">Reset</button><button id="lDone" class="go">Done</button></div>
 <div id="rotate">Turn your phone sideways to play ↻</div>
 <div id="social" hidden><button id="bChat" aria-label="Squad chat">💬</button><button id="bMic" aria-label="Microphone">🎤</button><button id="bSpk" aria-label="Squad sound">🔊</button></div>
 <div id="toast"></div>
@@ -146,4 +158,5 @@ p{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 <script src="game.js"></script>
 <script src="profile.js"></script>
 <script src="cloud.js"></script>
+<script src="layout.js"></script>
 </html>
